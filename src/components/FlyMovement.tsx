@@ -1,25 +1,39 @@
 import { useFrame } from '@react-three/fiber'
-import { useRef } from 'react'
+import { useEffect, useRef } from 'react'
 import * as THREE from 'three'
 
 const MOVE_SPEED = 12
 
 // Free-fly WASD movement, shared by the first-person and third-person
 // camera modes since there's no player entity yet (that arrives in Phase 2).
-export function useFlyMovement() {
+// `active` gates whether movement is applied, since this camera rig now
+// stays mounted even when a different camera mode is active (keeps its
+// position instead of resetting on every switch).
+export function useFlyMovement(active: boolean) {
     const keys = useRef<Record<string, boolean>>({})
 
-    if (typeof window !== 'undefined' && !keys.current.__bound) {
-        keys.current.__bound = true
-        window.addEventListener('keydown', (e) => (keys.current[e.code] = true))
-        window.addEventListener('keyup', (e) => (keys.current[e.code] = false))
-    }
+    useEffect(() => {
+        const handleKeyDown = (e: KeyboardEvent) => {
+            keys.current[e.code] = true
+        }
+        const handleKeyUp = (e: KeyboardEvent) => {
+            keys.current[e.code] = false
+        }
+        window.addEventListener('keydown', handleKeyDown)
+        window.addEventListener('keyup', handleKeyUp)
+        return () => {
+            window.removeEventListener('keydown', handleKeyDown)
+            window.removeEventListener('keyup', handleKeyUp)
+        }
+    }, [])
 
     const direction = new THREE.Vector3()
     const sideways = new THREE.Vector3()
     const up = new THREE.Vector3(0, 1, 0)
 
     useFrame((state, delta) => {
+        if (!active) return
+
         const camera = state.camera
         camera.getWorldDirection(direction)
         direction.y = 0

@@ -65,6 +65,21 @@ flatland), textured grass/dirt/stone blocks, trees, water, three camera modes
    raw exposed edge wall of the fixed-size chunk from outside its bounds.
    Fixed by repositioning the default camera inside the chunk, above the
    terrain.
+5. **Camera position reset on every mode switch**, and keyboard listeners
+   leaked. `Cameras.tsx` conditionally rendered a different camera component
+   per mode, so switching modes fully unmounted/remounted the camera —
+   losing wherever you'd moved the view, every time. Checked R3F/drei docs
+   and community guidance on dynamic camera switching: the recommended
+   pattern is to keep all camera rigs mounted and toggle `makeDefault`
+   declaratively, not conditionally mount/unmount them. Rewrote `Cameras.tsx`
+   this way, which also surfaced a second bug: `FlyMovement.tsx` was adding
+   `window.addEventListener('keydown'/'keyup', ...)` directly in the hook
+   body (not inside a `useEffect`), with no cleanup — every remount added a
+   fresh pair of listeners that were never removed, leaking on every switch
+   to first/third-person. Fixed by moving the listeners into a `useEffect`
+   with proper `removeEventListener` cleanup, and gating movement behind an
+   `active` flag so the always-mounted fly camera only moves when it's the
+   active mode.
 
 **Known limitations / judgment calls to revisit:**
 - Third-person camera is not a true character-follow camera (no player
