@@ -9,4 +9,11 @@ export default defineConfig({
         // Enables Chrome DevTools to auto-connect to the local project folder as a Workspace
         devtoolsJson(),
     ],
+    server: {
+        watch: {
+            // Vendored library source clones for reference/investigation only —
+            // not part of the app, shouldn't trigger dev-server reloads.
+            ignored: ['**/docs/reference/lib-src/**'],
+        },
+    },
 })
