@@ -24,6 +24,8 @@ Prefer `@react-three/fiber` / `@react-three/drei` utilities over raw `three.js` 
 
 A `docs` MCP server is configured (`.mcp.json`, `@arabold/docs-mcp-server`) for querying library documentation directly. The vendored source clones in `docs/reference/lib-src/` are also available to read. Use these to figure out the correct way to use a library in general — not only to double-check a specific claim — rather than relying on memory.
 
+The `docs` server's embedding model is configured to a local LM Studio endpoint (`nomic-embed-text-v1.5`, see `.mcp.json`) instead of OpenAI's `text-embedding-3-small` — chosen for cost/privacy, not because it tests better. Search quality was measured as same-or-worse across multiple rounds; see `docs/embedding-model-comparison.md` for the full comparison.
+
 ## Terrain architecture
 
 `src/terrain/mesh.ts` (greedy voxel mesher) and `src/terrain/water.ts` are pure data generation — no three.js import, just plain number arrays (positions/normals/uvs/indices). `src/components/Terrain.tsx` is what hand-builds raw `THREE.BufferGeometry`/`Float32BufferAttribute` from those arrays, rather than using a drei helper. This is intentional — no drei equivalent for building geometry from custom voxel-mesh output exists (confirmed via source search, see `docs/code-review-001.md` item 9) — not an area to "fix" toward more library abstraction.
