@@ -16,9 +16,17 @@ React 19, TypeScript 7, Vite 8, Tailwind 4 (via `@tailwindcss/vite`), pnpm. `@re
 - `.prettierrc` exists (tabWidth 4, singleQuote, no semi, trailingComma all, printWidth 120) but there's no `format`/`format:check` script wiring it up — apply it manually or via editor integration.
 - `tsconfig.json` enables `noUnusedLocals`, `noUnusedParameters`, and `noFallthroughCasesInSwitch` on top of `strict` — `typecheck` failures for unused vars/params are this, not a bug.
 
+## Project goal: prefer library utilities over raw three.js
+
+Prefer `@react-three/fiber` / `@react-three/drei` utilities over raw `three.js` API calls, wherever a suitable library equivalent already exists — don't hand-roll something the library already provides. See exception below for the voxel mesher.
+
+## Library docs lookup
+
+A `docs` MCP server is configured (`.mcp.json`, `@arabold/docs-mcp-server`) for querying library documentation directly. The vendored source clones in `docs/reference/lib-src/` are also available to read. Use these to figure out the correct way to use a library in general — not only to double-check a specific claim — rather than relying on memory.
+
 ## Terrain architecture
 
-Custom voxel greedy-meshing (`src/terrain/mesh.ts`, `src/terrain/water.ts`) hand-builds raw `THREE.BufferGeometry`/`Float32BufferAttribute` rather than using drei helpers. This is intentional — there's no drei equivalent for custom voxel mesh generation — not an area to "fix" toward more library abstraction. R3F is still used declaratively at the JSX layer (`src/components/Terrain.tsx`) on top of the generated geometry.
+`src/terrain/mesh.ts` (greedy voxel mesher) and `src/terrain/water.ts` are pure data generation — no three.js import, just plain number arrays (positions/normals/uvs/indices). `src/components/Terrain.tsx` is what hand-builds raw `THREE.BufferGeometry`/`Float32BufferAttribute` from those arrays, rather than using a drei helper. This is intentional — there's no drei equivalent for building geometry from custom voxel-mesh output — not an area to "fix" toward more library abstraction.
 
 ## Repo layout notes
 
