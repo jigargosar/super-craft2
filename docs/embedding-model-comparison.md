@@ -1,5 +1,23 @@
 # docs-mcp-server search baseline — before embedding-model change
 
+## Table of contents
+
+- [Method](#method)
+- [Results](#results)
+- [Round 2 — confirmed-target queries (methodologically cleaner)](#round-2--confirmed-target-queries-methodologically-cleaner)
+- [Round 3 — generic, meaningful developer questions (no pre-picked target, no grep)](#round-3--generic-meaningful-developer-questions-no-pre-picked-target-no-grep)
+- [Summary](#summary)
+- [Reproducibility check (2026-07-22, after editing .mcp.json + config.yaml, before MCP restart)](#reproducibility-check-2026-07-22-after-editing-mcpjson--configyaml-before-mcp-restart)
+- [New-model comparison (nomic-embed-text-v1.5)](#new-model-comparison-2026-07-22-after-mcp-restart-embeddingmodel--openaitext-embedding-nomic-embed-text-v15)
+  - [Verdict — new-model comparison (nomic)](#verdict--new-model-comparison-nomic)
+- [Full re-embed (2026-07-22): remove_docs skipped per instruction, ran scrape_docs directly](#full-re-embed-2026-07-22-remove_docs-skipped-per-instruction-ran-scrape_docs-directly)
+  - [Post-completion re-test](#post-completion-re-test-all-3-jobs-confirmed-completed-via-get_job_info)
+  - [Final verdict — full re-embed round](#final-verdict--full-re-embed-round)
+- [Final confirmation (2026-07-22): explicit remove_docs + scrape_docs, ruling out --clean doubt](#final-confirmation-2026-07-22-explicit-remove_docs--scrape_docs-ruling-out---clean-doubt)
+- [Final verdict: better or worse?](#final-verdict-better-or-worse)
+- [Second model switch: nomic-embed-text-v1.5 → bge-large-en-v1.5](#second-model-switch-2026-07-22-nomic-embed-text-v15--bge-large-en-v15)
+  - [Verdict — bge-large-en-v1.5 switch](#verdict--bge-large-en-v15-switch)
+
 Config at time of capture: `config.yaml` → `app.embeddingModel: text-embedding-3-small`
 (No findable `OPENAI_API_KEY` anywhere — shell env, Claude settings, project `.env`. How this is
 currently authenticating/embedding is unresolved.)
@@ -94,7 +112,7 @@ which was byte-identical) — confirms the new model is now actually active.
 | 6 | pose-swapping (drei) | Confirmed miss — Html, AsciiRenderer, Environment, Text, SpotLightShadow; use-animations.mdx absent | Still confirmed miss — AsciiRenderer, Html, Text, controls/introduction, scroll-controls; use-animations.mdx still absent | Different distractors, same outcome |
 | 7 | prop-drilling/context (r3f) | Miss (unconfirmed target) — PerformanceMonitor, objects.mdx, v9-migration, how-it-works, basic-animations | Still miss (unconfirmed target) — PerformanceMonitor, objects.mdx, events.mdx, canvas.mdx, testing.mdx | Different distractors, same outcome |
 
-### Verdict
+### Verdict — new-model comparison (nomic)
 - The two confirmed genuine misses (queries 5, 6) remain misses under the new model — switching
   embedding models did NOT fix either one. `Raycaster.html` and `use-animations.mdx` still never
   surfaced despite existing in the corpus.
@@ -128,7 +146,7 @@ disproving the race-condition theory — it's not a timing artifact, the result 
 | 6 | pose-swapping (drei) | `use-animations.mdx` confirmed exists | AsciiRenderer, Html, Text, ScrollControls, Environment | Still confirmed miss |
 | 7 | context/prop-drilling (r3f) | Unconfirmed | PerformanceMonitor, objects.mdx, events.mdx, canvas.mdx, how-it-works | Still no hit |
 
-### Final verdict
+### Final verdict — full re-embed round
 - The full re-embed did NOT fix either confirmed genuine miss (`Raycaster.html`, `use-animations.mdx`
   still never surface).
 - Query 5 got measurably worse after the reindex, not just transiently — an actual regression on
@@ -165,3 +183,53 @@ plausible-but-wrong result to a completely unrelated one, reproducibly, across t
 full reindexes. The switch to local LM Studio / nomic-embed-text-v1.5 embeddings is justified on
 cost/privacy grounds (local, free, no OpenAI API key required) — not on search quality, which did
 not improve and arguably declined on this sample.
+
+## Second model switch (2026-07-22): nomic-embed-text-v1.5 → bge-large-en-v1.5
+
+Switched local embedding model again, this time to `bge-large-en-v1.5` (ChristianAzinn GGUF,
+Q8_0), after `gte-large-en-v1.5` proved unusable — its GGUF conversions (from at least one
+uploader, `cstr`) fail to load in LM Studio with `error loading model: bert model needs to
+define token type count`. Confirmed via llama.cpp's own GitHub tracker (issue #6821) that
+gte-large-en-v1.5's architecture (BERT + RoPE + GLU, "transformer++") was never confirmed to
+have merged GGUF support — this is a structural incompatibility, not a bad file from one
+uploader. bge-large-en-v1.5 uses a standard BERT architecture, one of the models explicitly
+tested in llama.cpp's original BERT-support PR (#5423, merged Feb 2024).
+
+Switching required an interactive confirmation step (`EmbeddingModelChangedError`) that Claude
+Code's headless MCP subprocess cannot answer — had to run `docs-mcp-server server` manually in a
+terminal with a real TTY, answer the prompt, then reconnect. Vector dimension auto-resolved to
+256 for bge-large-en-v1.5 (note: this is smaller than the model's native 1024-dim output — cause
+not yet investigated, flagged as an open question). All three libraries (r3f, drei, three)
+re-scraped from the same vendored local `file://` doc folders as before.
+
+Re-ran the round-2 confirmed-target query set:
+
+| # | Query | Confirmed target | bge-large-en-v1.5 result | Verdict |
+|---|---|---|---|---|
+| 1 | three: browser resize / sharp picture | `manual/en/responsive.html` | CameraHelper, BufferAttribute, AudioAnalyser, FSR1Node, Float16BufferAttribute — target absent | **Miss** (consistent with every prior model) |
+| 2 | drei: character standing→walking | `abstractions/use-animations.mdx` | clone.mdx, introduction.mdx, text.mdx, motion-path-controls.mdx, ascii-renderer.mdx — target absent | **Miss** (consistent with every prior model) |
+| 3 | three: raycasting/hover detection | `docs/pages/Raycaster.html` | DragControls, LoftGeometry, FSR1Node, ArcballControls, Object3D — target absent | **Miss** (persistent structural miss across every model tried: old OpenAI, nomic, now bge-large) |
+| 4 | r3f: hide vs mount/unmount scene stages | `advanced/pitfalls.mdx` | pitfalls.mdx surfaces at Result 3 | **New hit** — missed under both prior models (OpenAI, nomic); bge-large is the first to surface it. Caveat: matched chunk is the file's "useLoader" section, not necessarily the exact "Don't mount indiscriminately" passage — counts as a file-level hit per established methodology, not a clean top-1 semantic match. |
+| 5 | drei: twinkling dust particles | `staging/sparkles.mdx` | sparkles.mdx at Result 3 (was Result 1 under old model) | **Still a hit**, but dropped in rank |
+
+### Verdict — bge-large-en-v1.5 switch
+First measurable improvement across the whole multi-model comparison: bge-large-en-v1.5 recovered
+one of the two previously-confirmed genuine misses (query 4), while the other (query 3,
+`Raycaster.html`) persists unchanged across all three models tested to date — strong evidence
+that query 3's miss is a chunking/indexing problem specific to that content, not something an
+embedding-model swap alone will fix.
+
+Hypothesis for query 3 (untested against other pages): three.js's per-class reference pages are
+almost all API-table boilerplate with only one short descriptive sentence — for `Raycaster.html`,
+that sentence shares little vocabulary with natural-language queries and is a small fraction of
+a table-dominated chunk. Matches round 3's finding that three.js (not r3f/drei) had the genuine
+misses on basic conceptual questions.
+
+## Open items for next session
+- 256-dim mystery: bge-large-en-v1.5's native output is 1024-dim, but `vectorDimension`
+  auto-resolved to 256. Cause unknown, not investigated.
+- Raycaster.html hypothesis above — untested against other three.js pages.
+- Master-library decision: no wildcard/multi-library search exists in this tool (confirmed via
+  CLI `--help` + README) — undecided between a combined library or continuing per-library-then-
+  merge.
+- Example-code indexing (r3f `example/`, drei `sandboxes/`) — discussed, not started.

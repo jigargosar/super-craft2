@@ -24,7 +24,15 @@ Prefer `@react-three/fiber` / `@react-three/drei` utilities over raw `three.js` 
 
 A `docs` MCP server is configured (`.mcp.json`, `@arabold/docs-mcp-server`) for querying library documentation directly. The vendored source clones in `docs/reference/lib-src/` are also available to read. Use these to figure out the correct way to use a library in general — not only to double-check a specific claim — rather than relying on memory.
 
-The `docs` server's embedding model is configured to a local LM Studio endpoint (`nomic-embed-text-v1.5`, see `.mcp.json`) instead of OpenAI's `text-embedding-3-small` — chosen for cost/privacy, not because it tests better. Search quality was measured as same-or-worse across multiple rounds; see `docs/embedding-model-comparison.md` for the full comparison.
+The `docs` server's embedding model is configured to a local LM Studio endpoint (`bge-large-en-v1.5`, see `.mcp.json`) — chosen for cost/privacy over OpenAI's `text-embedding-3-small`. See `docs/embedding-model-comparison.md` for the model-switch history and search-quality comparisons.
+
+When re-indexing (`scrape_docs`) after an embedding-model change, use these library-name → source-URL mappings (vendored local docs, not remote):
+
+- `r3f` → `file:///C:/Users/jigar/projects/super-craft2/docs/reference/lib-src/react-three-fiber-9.6.1/docs`
+- `drei` → `file:///C:/Users/jigar/projects/super-craft2/docs/reference/lib-src/drei-10.7.7/docs`
+- `three` → `file:///C:/Users/jigar/projects/super-craft2/docs/reference/lib-src/three.js-0.185.1/docs`
+
+`docs/embedding-model-comparison.md` also tracks open items from the last embedding-model switch (unresolved 256-dim question, master-library-vs-per-library-search decision, example-code indexing not yet started) — check there before starting related work.
 
 ## Terrain architecture
 
