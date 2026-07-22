@@ -194,7 +194,14 @@ Options:
    wrong.
 3. Investigate further — none needed beyond option 1; it's a direct lookup.
 
-**Decision: pending**
+**Decision: resolved (option 1).** Searched vendored `drei` 10.7.7 source
+directly: no component/helper builds a `BufferGeometry` from custom
+position/normal/uv/index arrays (`ComputedAttribute` derives attributes from
+an existing geometry; `shapes.tsx` only wraps three.js's built-in primitive
+geometries). Also checked drei's internal three-stdlib imports — individual
+components import specific three-stdlib utilities (e.g. `Text3D.tsx` imports
+`mergeVertices`), but none apply to building geometry from raw arrays either.
+Original CLAUDE.md wording confirmed correct.
 
 ---
 
