@@ -29,7 +29,22 @@ Options:
 3. Investigate further — confirm this actually reproduces in a real browser
    before spending time on it.
 
-**Decision: pending**
+**Decision: resolved (option 1).** Two fixes applied in `Cameras.tsx`:
+1. An effect calls `document.exitPointerLock()` when `flying` becomes
+   `false`, releasing an already-engaged lock on switching to Orbit mode.
+2. `<PointerLockControls selector="canvas" />` — without this, the click
+   listener defaulted to `document`-wide, so clicking a mode-switch button
+   (outside the canvas) while flying would itself trigger a stray
+   `requestPointerLock()` call, racing against the exit above. Confirmed by
+   reading drei/three-stdlib source and reproducing in a live browser
+   session (`SecurityError: Pointer lock cannot be acquired immediately
+   after the user has exited the lock`).
+
+Separately confirmed via MDN and live testing: the browser also enforces a
+cooldown after the user presses **Escape** to release the lock — an
+immediate re-lock click right after Escape can still fail with the same
+`SecurityError`. This is expected browser security behavior, not a bug in
+this codebase, and is not something to code around.
 
 ---
 
