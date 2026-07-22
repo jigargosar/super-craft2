@@ -1,0 +1,735 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Voxel World Generator</title>
+<style>
+  html, body { margin:0; padding:0; overflow:hidden; background:#a8c9de; height:100%; }
+  canvas { display:block; }
+
+  #ui {
+    position:fixed; top:14px; left:14px; z-index:10;
+    background:rgba(18,18,22,0.85);
+    border:2px solid #000;
+    padding:8px 10px;
+    font-family:'Courier New', monospace;
+    color:#e8e4d8;
+    font-size:14px;
+    width:160px;
+  }
+  #ui label { display:block; font-size:12px; opacity:0.75; margin-bottom:2px; }
+  #ui input {
+    width:100%; box-sizing:border-box;
+    background:#0e0e10; border:2px solid #000; color:#e8e4d8;
+    font-family:inherit; font-size:14px; padding:4px 6px; margin-bottom:5px;
+  }
+  #ui button {
+    width:100%; background:#4a4a52; border:2px solid #1a1a1a;
+    color:#fff; font-family:inherit; font-weight:bold; font-size:14px;
+    letter-spacing:0.5px; text-transform:uppercase;
+    padding:5px 0; margin-bottom:3px; cursor:pointer;
+  }
+  #ui button:hover { background:#5c5c66; }
+  #ui button:active { background:#3a3a40; }
+  #ui button kbd {
+    background:#1a1a1a; border:1px solid #000; border-radius:3px;
+    color:#e8e4d8; font-family:inherit; font-size:11px; font-weight:bold;
+    padding:1px 5px; margin-left:8px; vertical-align:2px;
+  }
+  #hint { font-size:11px; opacity:0.55; margin-top:5px; line-height:1.4; }
+
+  #loading {
+    position:fixed; top:0; left:0; width:100%; height:100%;
+    background:rgba(10,10,12,0.6); color:#fff;
+    display:flex; align-items:center; justify-content:center;
+    font-family:'Courier New', monospace; font-size:16px; letter-spacing:1px;
+    z-index:20; pointer-events:none;
+  }
+</style>
+</head>
+<body>
+
+<div id="ui">
+  <label for="seedInput">Seed</label>
+  <input id="seedInput" type="number" placeholder="random">
+  <!-- Regenerate (typed-seed) button disabled — Random covers world
+       generation for now. Kept here, not deleted, in case typed seeds
+       are wanted back later.
+  <button id="regenBtn">Regenerate</button>
+  -->
+  <button id="randomBtn">Random <kbd>1</kbd></button>
+  <button id="resetViewBtn">Reset <kbd>2</kbd></button>
+  <button id="cameraModeBtn">Camera: God <kbd>C</kbd></button>
+  <div id="hint">Drag to orbit/look &middot; Scroll to zoom<br>WASD to move &middot; Space to jump<br>Click canvas to lock mouse in FPS<br>(God mode: view only)<br>H to hide/show panel</div>
+</div>
+
+<div id="loading">Generating world&hellip;</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+/* =========================================================================
+   SECTION 1 — SEEDED RANDOM + NOISE
+   A tiny deterministic PRNG (mulberry32) and a hand-rolled 2D value-noise
+   + fBm function. No external noise library — keeps the artifact dependency
+   -free and fully reproducible from a single integer seed.
+   ========================================================================= */
+// IMPURE (stateful, by design): mutates its own closed-over counter `s` on
+// every call, so the same generator gives a different number each time —
+// that's what a PRNG is for. Deterministic only in sequence: two generators
+// made from the same seed produce identical sequences.
+function makeRNG(seed){
+  let s = seed >>> 0;
+  return function(){
+    s = (s + 0x6D2B79F5) >>> 0;
+    let t = s;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+// PURE — integer hash used for stateless per-pixel texture noise
+function hash2(x, y, seed){
+  let h = (x * 374761393 + y * 668265263 + seed * 2246822519) | 0;
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  h = h ^ (h >>> 16);
+  return ((h >>> 0) % 100000) / 100000;
+}
+
+// PURE overall, despite an impure step inside: `rng()` is called during
+// setup to fill `values` (a one-time, order-dependent side effect), but
+// once built, the returned sample function only ever reads that now-fixed
+// array — same (x,y) always gives the same result for the rest of its life.
+// grid-based value noise, sampled with bilinear + smoothstep interpolation
+function makeValueNoise(seed, gridSize){
+  const rng = makeRNG(seed);
+  const values = new Float32Array(gridSize * gridSize);
+  for(let i=0;i<values.length;i++) values[i] = rng();
+  function sample(x,y){
+    x = ((x % gridSize) + gridSize) % gridSize;
+    y = ((y % gridSize) + gridSize) % gridSize;
+    return values[y*gridSize + x];
+  }
+  return function(x,y){
+    const xi=Math.floor(x), yi=Math.floor(y);
+    const xf=x-xi, yf=y-yi;
+    const v00=sample(xi,yi), v10=sample(xi+1,yi), v01=sample(xi,yi+1), v11=sample(xi+1,yi+1);
+    const sx=xf*xf*(3-2*xf), sy=yf*yf*(3-2*yf);
+    const top=v00+(v10-v00)*sx, bottom=v01+(v11-v01)*sx;
+    return top+(bottom-top)*sy;
+  };
+}
+
+// PURE, given a pure noiseFn (which makeValueNoise's output is).
+// fractal brownian motion — sums a few octaves for more natural terrain
+function fbm(noiseFn, x, y, octaves){
+  let total=0, amp=0.5, freq=1, maxAmp=0;
+  for(let i=0;i<octaves;i++){
+    total += noiseFn(x*freq, y*freq) * amp;
+    maxAmp += amp;
+    amp *= 0.5; freq *= 2;
+  }
+  return total / maxAmp;
+}
+
+// PURE.
+// Averaging multiple octaves pulls values toward the middle of 0..1 (the
+// more octaves, the tighter the cluster), so raw fbm output rarely reaches
+// the low/high ends — which meant water and mountains almost never
+// appeared. This stretches values away from the 0.5 midpoint before
+// clamping, so the full biome range actually gets used.
+function spreadNoise(h, factor){
+  return Math.min(1, Math.max(0, 0.5 + (h - 0.5) * factor));
+}
+
+/* =========================================================================
+   SECTION 2 — BLOCK PALETTE
+   Small hand-drawn 8x8 pixel textures generated on a <canvas>, deliberately
+   rough/high-contrast for an unpolished, chunkier-than-Minecraft look.
+   Add a new block type here and it's immediately usable everywhere else.
+   ========================================================================= */
+const TEX_SIZE = 8;
+
+// IMPURE (creates + writes a real DOM canvas and a THREE texture) — but
+// the pixel values it writes are themselves computed by pure math
+// (hash2 + fixed arithmetic), so the same inputs always paint the same
+// picture, even though a new canvas/texture object is created each call.
+function makeTexture(baseHex, variance, texSeed){
+  const cnv = document.createElement('canvas');
+  cnv.width = cnv.height = TEX_SIZE;
+  const ctx = cnv.getContext('2d');
+  const base = new THREE.Color(baseHex);
+  for(let y=0;y<TEX_SIZE;y++){
+    for(let x=0;x<TEX_SIZE;x++){
+      const n = (hash2(x,y,texSeed) - 0.5) * variance;
+      const c = base.clone();
+      c.r = Math.min(1,Math.max(0,c.r+n));
+      c.g = Math.min(1,Math.max(0,c.g+n));
+      c.b = Math.min(1,Math.max(0,c.b+n));
+      if(hash2(x+50,y+50,texSeed) < 0.15) c.multiplyScalar(0.7); // grit speckle
+      ctx.fillStyle = `rgb(${c.r*255|0},${c.g*255|0},${c.b*255|0})`;
+      ctx.fillRect(x,y,1,1);
+    }
+  }
+  const tex = new THREE.CanvasTexture(cnv);
+  tex.magFilter = THREE.NearestFilter; // keeps pixels crisp/blocky, no blur
+  tex.minFilter = THREE.NearestFilter;
+  return tex;
+}
+
+// IMPURE for the same reason as makeTexture above (real canvas + texture),
+// pure math underneath. No seed/variance parameters — always paints the
+// exact same grass-side pattern, so it's called only once and shared.
+// grass side texture: green band near the top, dirt-brown noisy body below
+function makeGrassSideTexture(){
+  const cnv = document.createElement('canvas');
+  cnv.width = cnv.height = TEX_SIZE;
+  const ctx = cnv.getContext('2d');
+  const grass = new THREE.Color(0x5b8c3a);
+  const dirt = new THREE.Color(0x6b4a2f);
+  for(let y=0;y<TEX_SIZE;y++){
+    for(let x=0;x<TEX_SIZE;x++){
+      const base = y < 2 ? grass : dirt;
+      const n = (hash2(x,y,55) - 0.5) * 0.2;
+      const c = base.clone();
+      c.r=Math.min(1,Math.max(0,c.r+n)); c.g=Math.min(1,Math.max(0,c.g+n)); c.b=Math.min(1,Math.max(0,c.b+n));
+      ctx.fillStyle = `rgb(${c.r*255|0},${c.g*255|0},${c.b*255|0})`;
+      ctx.fillRect(x,y,1,1);
+    }
+  }
+  const tex = new THREE.CanvasTexture(cnv);
+  tex.magFilter = THREE.NearestFilter; tex.minFilter = THREE.NearestFilter;
+  return tex;
+}
+
+// IMPURE — thin wrapper around makeTexture, inherits the same "impure
+// object creation, pure pixels" nature; also constructs a real THREE
+// material object each call.
+function mat(hex, variance, texSeed, extra){
+  return new THREE.MeshLambertMaterial(Object.assign({ map: makeTexture(hex,variance,texSeed) }, extra||{}));
+}
+
+const materials = {
+  dirt:     mat(0x6b4a2f, 0.18, 1),
+  stone:    mat(0x7d7d7d, 0.18, 2),
+  sand:     mat(0xd9c27a, 0.15, 3),
+  grassTop: mat(0x5b8c3a, 0.22, 4),
+  grassSide:new THREE.MeshLambertMaterial({ map: makeGrassSideTexture() }),
+  wood:     mat(0x5a3d22, 0.2, 6),
+  leaves:   mat(0x3f6b2a, 0.28, 7),
+  water:    mat(0x3a6ea8, 0.1, 8, { transparent:true, opacity:0.75 })
+};
+// face order for a THREE.BoxGeometry: [+x, -x, +y, -y, +z, -z]
+const grassMaterialArray = [
+  materials.grassSide, materials.grassSide,
+  materials.grassTop, materials.dirt,
+  materials.grassSide, materials.grassSide
+];
+
+const boxGeom = new THREE.BoxGeometry(1,1,1); // shared unit-cube geometry, reused for every block
+
+/* =========================================================================
+   SECTION 3 — SCENE SETUP
+   ========================================================================= */
+const SKY_COLOR = 0xa8c9de;
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(SKY_COLOR);
+scene.fog = new THREE.Fog(SKY_COLOR, 35, 95);
+
+const camera = new THREE.PerspectiveCamera(55, window.innerWidth/window.innerHeight, 0.1, 500);
+
+const renderer = new THREE.WebGLRenderer({ antialias:true });
+renderer.setSize(window.innerWidth, window.innerHeight);
+document.body.appendChild(renderer.domElement);
+
+scene.add(new THREE.AmbientLight(0xffffff, 0.55));
+const sun = new THREE.DirectionalLight(0xfff3d6, 0.85);
+sun.position.set(30, 40, 20);
+scene.add(sun);
+
+window.addEventListener('resize', () => {
+  camera.aspect = window.innerWidth/window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});
+
+/* =========================================================================
+   SECTION 4 — TERRAIN GENERATION
+   Two independent noise fields: "height" shapes the land, "moisture"
+   decides where forests cluster. Tune GRID / *_LEVEL to change world feel.
+   ========================================================================= */
+const GRID = 40;          // world is GRID x GRID tiles
+const BASE_HEIGHT = 2;    // lowest possible terrain height, in blocks
+const HEIGHT_RANGE = 12;  // how many blocks of height the noise can add on top of BASE_HEIGHT
+const WATER_LEVEL = 6;    // tiles at/below this height get flooded up to this line
+const MOUNTAIN_LEVEL = 12; // tiles at/above this height are eligible for stone outcrops
+
+// PURE — given the same seed, always returns the same terrain data. Zero
+// DOM/THREE/scene contact anywhere in this function, which is what makes
+// it safe to test or reason about in total isolation from the renderer.
+function generateWorld(seed){
+  const heightNoise = makeValueNoise(seed, 24);
+  const moistureNoise = makeValueNoise(seed + 999, 16);
+  const data = [];
+  for(let z=0; z<GRID; z++){
+    data[z] = [];
+    for(let x=0; x<GRID; x++){
+      const h = spreadNoise(fbm(heightNoise, x*0.14, z*0.14, 4), 2.4);
+      const height = Math.floor(BASE_HEIGHT + h*HEIGHT_RANGE);
+      const moisture = fbm(moistureNoise, x*0.2, z*0.2, 2);
+      let surface;
+      if(height <= WATER_LEVEL+1) surface = 'sand';
+      else if(height >= MOUNTAIN_LEVEL){
+        // stone is a rare outcrop at altitude, not a solid cap — most
+        // high tiles stay grass, only ~1 in 4 exposes stone
+        surface = hash2(x, z, seed+777) < 0.25 ? 'stone' : 'grass';
+      }
+      else surface = 'grass';
+      data[z][x] = { height, surface, moisture, isWater: height <= WATER_LEVEL };
+    }
+  }
+  return data;
+}
+
+/* =========================================================================
+   SECTION 5 — WORLD MESH BUILDER
+   Buckets every block position by type, then renders each bucket as ONE
+   InstancedMesh — a handful of draw calls instead of thousands.
+   ========================================================================= */
+// IMPURE (builds real InstancedMesh objects and calls scene.add) — but the
+// bucketing loop that decides WHERE each block goes and WHAT type it is
+// (lines below, up to the `meshes` array) is pure position/type logic; it
+// only reads `data` and the module-level constants. Only the second half —
+// creating meshes and adding them to the scene — is where the side effects
+// actually happen.
+function buildWorldMesh(data){
+  const buckets = { dirt:[], stone:[], sand:[], grass:[], water:[] };
+  for(let z=0; z<GRID; z++){
+    for(let x=0; x<GRID; x++){
+      const tile = data[z][x];
+      const wx = x - GRID/2, wz = z - GRID/2; // shift so the world is centered on the origin, not one corner
+      for(let y=0; y<tile.height; y++){
+        let type;
+        if(y === tile.height-1) type = tile.surface; // top block of the column: grass / sand / stone
+        else if(y >= tile.height-3) type = 'dirt';    // next 3 blocks down: dirt
+        else type = 'stone';                          // everything below that: stone
+        buckets[type].push([wx,y,wz]);
+      }
+      // Exclusive bound, matching the land loop above: land's topmost
+      // block index is tile.height-1, so its surface sits at Y=tile.height.
+      // Water needs the same convention for its surface to actually sit at
+      // Y=WATER_LEVEL — an inclusive bound here made the water surface
+      // render one block higher than WATER_LEVEL, off by exactly one.
+      if(tile.isWater){
+        for(let wy=tile.height; wy<WATER_LEVEL; wy++) buckets.water.push([wx,wy,wz]);
+      }
+    }
+  }
+  const meshes = [];
+  const dummy = new THREE.Object3D();
+  for(const type in buckets){
+    const arr = buckets[type];
+    if(arr.length === 0) continue;
+    const m = (type === 'grass') ? grassMaterialArray : materials[type];
+    const mesh = new THREE.InstancedMesh(boxGeom, m, arr.length);
+    arr.forEach(([x,y,z], i) => {
+      dummy.position.set(x+0.5, y+0.5, z+0.5);
+      dummy.updateMatrix();
+      mesh.setMatrixAt(i, dummy.matrix);
+    });
+    mesh.instanceMatrix.needsUpdate = true;
+    scene.add(mesh);
+    meshes.push(mesh);
+  }
+  return meshes;
+}
+
+/* =========================================================================
+   SECTION 6 — VEGETATION (trees)
+   Simple trunk + cross-shaped leaf cluster, scattered on moist grass tiles.
+   ========================================================================= */
+// IMPURE overall (rng() advances real state each call, and addMesh below
+// touches scene.add), but the WHERE-do-trees-go decision — checking
+// surface/moisture/spacing and rolling rng() — is the same pure-vs-impure
+// split as buildWorldMesh: position logic first, side effects only in
+// addMesh at the bottom.
+function placeTrees(data, seed){
+  const rng = makeRNG(seed + 4242);
+  const trunkPos = [], leafPos = [];
+  const leafOffsets = [[0,0],[1,0],[-1,0],[0,1],[0,-1]];
+  for(let z=0; z<GRID; z++){
+    for(let x=0; x<GRID; x++){
+      const tile = data[z][x];
+      const r = rng();
+      if(tile.surface === 'grass' && tile.moisture > 0.5 && (x+z)%3 === 0 && r < 0.35){
+        const wx = x - GRID/2, wz = z - GRID/2, baseY = tile.height;
+        trunkPos.push([wx, baseY, wz], [wx, baseY+1, wz]);
+        leafOffsets.forEach(([dx,dz]) => leafPos.push([wx+dx, baseY+2, wz+dz]));
+        leafPos.push([wx, baseY+3, wz]);
+      }
+    }
+  }
+  const meshes = [];
+  const dummy = new THREE.Object3D();
+  function addMesh(positions, material){
+    if(!positions.length) return;
+    const mesh = new THREE.InstancedMesh(boxGeom, material, positions.length);
+    positions.forEach(([x,y,z], i) => {
+      dummy.position.set(x+0.5, y+0.5, z+0.5);
+      dummy.updateMatrix();
+      mesh.setMatrixAt(i, dummy.matrix);
+    });
+    mesh.instanceMatrix.needsUpdate = true;
+    scene.add(mesh);
+    meshes.push(mesh);
+  }
+  addMesh(trunkPos, materials.wood);
+  addMesh(leafPos, materials.leaves);
+  return meshes;
+}
+
+/* =========================================================================
+   SECTION 7 — PLAYER CHARACTER
+   Blocky ~1.8-tall humanoid built from plain boxes. Position is driven
+   every frame by the movement system below (7b), not set once here — this
+   just builds the model and seeds the starting spot at world center.
+   ========================================================================= */
+// IMPURE — builds real THREE.Group/Mesh objects and calls scene.add.
+// The one pure-ish piece is `data[cz][cx].height`, a plain read with no
+// mutation, but it's a single value lookup, not worth splitting out on
+// its own.
+function buildPlayer(data){
+  const group = new THREE.Group();
+  const skin = new THREE.MeshLambertMaterial({ color:0xd8a878 });
+  const shirt = new THREE.MeshLambertMaterial({ color:0x3a5fa0 });
+  const pants = new THREE.MeshLambertMaterial({ color:0x2e2e38 });
+
+  const head = new THREE.Mesh(new THREE.BoxGeometry(0.5,0.5,0.5), skin);
+  head.position.y = 1.55;
+  const torso = new THREE.Mesh(new THREE.BoxGeometry(0.55,0.75,0.3), shirt);
+  torso.position.y = 1.0;
+  const legGeom = new THREE.BoxGeometry(0.22,0.75,0.28);
+  const legL = new THREE.Mesh(legGeom, pants); legL.position.set(-0.15,0.375,0);
+  const legR = new THREE.Mesh(legGeom, pants); legR.position.set(0.15,0.375,0);
+  const armGeom = new THREE.BoxGeometry(0.2,0.7,0.2);
+  const armL = new THREE.Mesh(armGeom, skin); armL.position.set(-0.38,1.0,0);
+  const armR = new THREE.Mesh(armGeom, skin); armR.position.set(0.38,1.0,0);
+  group.add(head, torso, legL, legR, armL, armR);
+
+  const cx = Math.floor(GRID/2), cz = Math.floor(GRID/2);
+  playerX = 0.5; playerZ = 0.5;
+  playerY = data[cz][cx].height;
+  playerVY = 0; grounded = true;
+  group.position.set(playerX, playerY, playerZ);
+  scene.add(group);
+  return group;
+}
+
+/* =========================================================================
+   SECTION 7b — MOVEMENT & CAMERA MODES
+   Three modes cycled by one button: God (free orbit, view only — original
+   behavior), Third-person (orbit around the player, character visible,
+   facing kept in sync with camera direction every frame — see
+   facing_math_001.md), First-person (camera is the player's eyes, no
+   visible body). WASD/jump only act in Third/First.
+   No physics engine: each frame we just look up the terrain height under
+   the player (water-aware, since 003's fix) and snap to it — same
+   "ground-follow" trick used everywhere else in this file.
+   Known gap, deliberately deferred to its own step: no sideways collision
+   yet, so nothing stops you at a cliff edge. Not this pass.
+   ========================================================================= */
+let cameraMode = 'god';
+const CAMERA_MODES = ['god', 'third', 'first'];
+let playerX=0, playerY=0, playerZ=0, playerVY=0, grounded=true;
+let currentWorldData = null;
+const MOVE_SPEED = 0.12, JUMP_SPEED = 0.16, GRAVITY = 0.012;
+const moveKeys = {};
+
+window.addEventListener('keydown', e => {
+  if(document.activeElement && document.activeElement.tagName === 'INPUT') return;
+  const k = e.key.toLowerCase();
+  if('wasd'.includes(k) || k === ' '){ moveKeys[k] = true; if(k === ' ') e.preventDefault(); }
+});
+window.addEventListener('keyup', e => { moveKeys[e.key.toLowerCase()] = false; });
+
+// PURE — reads currentWorldData/GRID/WATER_LEVEL (module-level, fixed once
+// a world is built), mutates nothing. Water tiles resolve to WATER_LEVEL
+// (the water's actual surface, per 003's fix), not the seafloor beneath —
+// walking onto water stands you on its top, same as any solid block.
+function getGroundHeight(x, z){
+  if(!currentWorldData) return 0;
+  const tileX = Math.min(GRID-1, Math.max(0, Math.round(x + GRID/2)));
+  const tileZ = Math.min(GRID-1, Math.max(0, Math.round(z + GRID/2)));
+  const tile = currentWorldData[tileZ][tileX];
+  return tile.isWater ? WATER_LEVEL : tile.height;
+}
+
+// IMPURE — mutates playerX/Y/Z/VY/grounded every frame based on held keys
+// and gravity. No sideways collision (see section note above): only the
+// vertical ground-follow is checked, horizontal movement is unobstructed.
+function updateMovement(){
+  if(cameraMode === 'god' || !player) return;
+  // Third-person walks away from the camera (into the screen); first-person
+  // walks where you're looking. Same azimuth, opposite sign convention —
+  // this is about MOVEMENT direction and is independent of the facing-sync
+  // formula in facing_math_001.md, which is about the model's ROTATION.
+  const sign = cameraMode === 'third' ? -1 : 1;
+  const fwdX = sign * Math.sin(camState.azimuth), fwdZ = sign * Math.cos(camState.azimuth);
+  const rightX = fwdZ, rightZ = -fwdX;
+  let moveX = 0, moveZ = 0;
+  if(moveKeys['w']){ moveX += fwdX; moveZ += fwdZ; }
+  if(moveKeys['s']){ moveX -= fwdX; moveZ -= fwdZ; }
+  if(moveKeys['a']){ moveX -= rightX; moveZ -= rightZ; }
+  if(moveKeys['d']){ moveX += rightX; moveZ += rightZ; }
+  const len = Math.hypot(moveX, moveZ);
+  if(len > 0){
+    playerX += (moveX/len) * MOVE_SPEED;
+    playerZ += (moveZ/len) * MOVE_SPEED;
+    playerX = Math.min(19, Math.max(-19, playerX)); // clamp to world edges
+    playerZ = Math.min(19, Math.max(-19, playerZ));
+  }
+  if(moveKeys[' '] && grounded){ playerVY = JUMP_SPEED; grounded = false; }
+  playerVY -= GRAVITY;
+  playerY += playerVY;
+  const groundY = getGroundHeight(playerX, playerZ);
+  if(playerY <= groundY){ playerY = groundY; playerVY = 0; grounded = true; }
+}
+
+document.getElementById('cameraModeBtn').addEventListener('click', () => {
+  const idx = CAMERA_MODES.indexOf(cameraMode);
+  cameraMode = CAMERA_MODES[(idx+1) % CAMERA_MODES.length];
+  const label = cameraMode.charAt(0).toUpperCase() + cameraMode.slice(1);
+  document.getElementById('cameraModeBtn').innerHTML = 'Camera: ' + label + ' <kbd>C</kbd>';
+  if(player) player.visible = cameraMode !== 'first';
+  camState.radius = cameraMode === 'third' ? 8 : 45;
+  if(cameraMode === 'first'){
+    fpPitch = 0; // always start FPS looking level, not at whatever orbit's polar last was
+    renderer.domElement.requestPointerLock(); // button click is a user gesture, so this is allowed to fire here
+  } else if(document.pointerLockElement === renderer.domElement){
+    document.exitPointerLock();
+  }
+  camState.interacted = true;
+});
+
+/* =========================================================================
+   SECTION 8 — CAMERA CONTROLS
+   Hand-rolled orbit/zoom (no OrbitControls dependency): drag to orbit,
+   wheel to zoom, gentle auto-rotate until the first user interaction.
+   ========================================================================= */
+const camState = {
+  azimuth: Math.PI/4, polar: Math.PI/3.2, radius: 45,
+  target: new THREE.Vector3(0, 6, 0),
+  dragging: false, lastX: 0, lastY: 0, interacted: false
+};
+// First-person's up/down look, kept fully separate from camState.polar.
+// The two used to share one variable via a pitch = PI/2 - polar
+// conversion — that meant switching modes left FPS reading orbit's
+// leftover angle through a formula it was never meant for (the ~34deg
+// upward tilt on entry, reported and confirmed below). A dedicated
+// variable, reset to 0 (level) every time FPS is entered, removes the
+// contamination at the source instead of patching each symptom.
+let fpPitch = 0;
+const DEFAULTS = { azimuth: camState.azimuth, polar: camState.polar, radius: camState.radius };
+
+// Pure spherical-to-Cartesian conversion: given an orbit angle/distance and
+// a point to orbit around, returns where the camera SHOULD sit. No THREE.js
+// objects touched, no globals read — same inputs always give the same
+// output, so this can be hand-checked with sample numbers on paper before
+// anything downstream (like the upcoming facing-sync math) builds on it.
+//   azimuth: horizontal angle around target, radians (0 = +Z direction)
+//   polar:   angle down from straight-up, radians (small = looking down
+//            from near-overhead, near PI/2 = looking in level with target)
+//   radius:  distance from target
+//   target:  {x,y,z} point being orbited around
+function orbitPosition(azimuth, polar, radius, target){
+  return {
+    x: target.x + radius * Math.sin(polar) * Math.sin(azimuth),
+    y: target.y + radius * Math.cos(polar),
+    z: target.z + radius * Math.sin(polar) * Math.cos(azimuth)
+  };
+}
+
+// Thin impure shell: takes the pure result above and actually moves the
+// THREE.js camera and points it at the target. All the side effects live
+// here; none of the math does. First-person is its own branch below since
+// there the camera doesn't orbit a target at all — it IS the player's eyes.
+function updateCameraPosition(){
+  const { azimuth, polar, radius } = camState;
+  if(cameraMode === 'first'){
+    camera.position.set(playerX, playerY + 1.6, playerZ);
+    const lookTarget = new THREE.Vector3(
+      camera.position.x + Math.sin(azimuth) * Math.cos(fpPitch),
+      camera.position.y + Math.sin(fpPitch),
+      camera.position.z + Math.cos(azimuth) * Math.cos(fpPitch)
+    );
+    camera.lookAt(lookTarget);
+    return;
+  }
+  const target = cameraMode === 'third'
+    ? new THREE.Vector3(playerX, playerY + 1, playerZ)
+    : camState.target;
+  const pos = orbitPosition(azimuth, polar, radius, target);
+  camera.position.set(pos.x, pos.y, pos.z);
+  camera.lookAt(target);
+}
+
+const FP_LOOK_SPEED = 0.003; // slower than orbit's 0.006 — a first-person sweep has no fixed on-screen anchor point (orbit always keeps its target centered), so the same raw angular speed reads as faster with nothing to judge it against. Proposed and not objected to before building this.
+
+renderer.domElement.addEventListener('pointerdown', e => {
+  camState.dragging = true; camState.interacted = true;
+  camState.lastX = e.clientX; camState.lastY = e.clientY;
+  // Without this, a fast/large drag (routine in first-person — a full
+  // look-around sweep covers far more screen distance than a small orbit
+  // drag) can carry the cursor outside the canvas mid-drag, and the
+  // browser stops delivering pointermove to this element the instant it
+  // does. Capture keeps every subsequent move event routed here until
+  // pointerup, cursor position on screen no longer matters. Only matters
+  // when NOT pointer-locked — locked mode uses movementX/Y below instead,
+  // which isn't tied to cursor position at all.
+  renderer.domElement.setPointerCapture(e.pointerId);
+});
+window.addEventListener('pointerup', () => camState.dragging = false);
+window.addEventListener('pointermove', e => {
+  if(document.pointerLockElement === renderer.domElement) return; // locked mouselook below handles it instead
+  if(!camState.dragging) return;
+  const dx = e.clientX - camState.lastX, dy = e.clientY - camState.lastY;
+  camState.lastX = e.clientX; camState.lastY = e.clientY;
+  camState.azimuth -= dx * 0.006;
+  if(cameraMode === 'first'){
+    // Own variable, own range — nothing shared with orbit's polar below.
+    // Same sign as orbit's polar (not flipped): confirmed by direct
+    // testing that the un-flipped direction was already correct here.
+    fpPitch = Math.min(1.5, Math.max(-1.5, fpPitch - dy * FP_LOOK_SPEED));
+  } else {
+    camState.polar = Math.min(Math.PI/2 - 0.05, Math.max(0.15, camState.polar - dy * 0.006));
+  }
+});
+
+// Real FPS mouselook via the Pointer Lock API: click the canvas while in
+// First-person to hide the cursor and look freely, no held button needed —
+// this is what actual games use (Pointer Capture above only keeps a HELD
+// drag from breaking at the screen edge; it was never true mouselook).
+// Falls back to the drag-based look above automatically if lock fails or
+// gets released (e.g. Escape) — click again to re-lock.
+renderer.domElement.addEventListener('click', () => {
+  if(cameraMode === 'first' && document.pointerLockElement !== renderer.domElement){
+    renderer.domElement.requestPointerLock();
+  }
+});
+document.addEventListener('mousemove', e => {
+  if(document.pointerLockElement !== renderer.domElement) return;
+  camState.azimuth -= e.movementX * FP_LOOK_SPEED;
+  fpPitch = Math.min(1.5, Math.max(-1.5, fpPitch - e.movementY * FP_LOOK_SPEED));
+});
+
+renderer.domElement.addEventListener('wheel', e => {
+  camState.interacted = true;
+  const min = cameraMode === 'third' ? 3 : 15;
+  const max = cameraMode === 'third' ? 30 : 90;
+  camState.radius = Math.min(max, Math.max(min, camState.radius + e.deltaY * 0.02));
+  e.preventDefault();
+}, { passive:false });
+
+document.getElementById('resetViewBtn').addEventListener('click', () => {
+  camState.azimuth = DEFAULTS.azimuth;
+  camState.polar = DEFAULTS.polar;
+  camState.radius = DEFAULTS.radius;
+  fpPitch = 0;
+  camState.interacted = false; // resume ambient auto-rotate until touched again
+});
+
+// Panel shortcuts: 1 = Random World, 2 = Reset Camera View, C = cycle
+// camera mode, H = show/hide the whole panel. Reuses each button's own
+// click handler via .click() instead of duplicating logic, so there's
+// exactly one place that defines what each action does. Guarded against
+// the seed input being focused, so digits typed as a seed never get eaten
+// as shortcuts.
+window.addEventListener('keydown', e => {
+  if(document.activeElement && document.activeElement.tagName === 'INPUT') return;
+  if(e.key === '1') document.getElementById('randomBtn').click();
+  if(e.key === '2') document.getElementById('resetViewBtn').click();
+  if(e.key.toLowerCase() === 'c') document.getElementById('cameraModeBtn').click();
+  if(e.key.toLowerCase() === 'h'){
+    const panel = document.getElementById('ui');
+    panel.style.display = panel.style.display === 'none' ? 'block' : 'none';
+  }
+});
+
+/* =========================================================================
+   SECTION 9 — UI WIRING / WORLD (RE)GENERATION
+   ========================================================================= */
+let worldMeshes = [], treeMeshes = [], player = null;
+
+// IMPURE — removes real objects from the scene and reassigns the module-
+// level worldMeshes/treeMeshes/player variables. No pure part to split out;
+// "tear down the current world" is inherently a side effect.
+function clearWorld(){
+  [...worldMeshes, ...treeMeshes].forEach(m => scene.remove(m));
+  if(player) scene.remove(player);
+  worldMeshes = []; treeMeshes = []; player = null;
+}
+
+// IMPURE — orchestrates the whole rebuild: DOM text, clearWorld, and the
+// three builder calls. Worth noting as a good existing example of the
+// pure/impure split done right: generateWorld(seed) — fully pure — runs
+// once, and its plain-data output `data` is threaded into the impure
+// builders below it, rather than each builder re-deriving its own terrain.
+function generateAndBuild(seed){
+  document.getElementById('loading').style.display = 'flex';
+  requestAnimationFrame(() => { // let the loading text paint before the (fast) build runs
+    clearWorld();
+    const data = generateWorld(seed);
+    currentWorldData = data;
+    worldMeshes = buildWorldMesh(data);
+    treeMeshes = placeTrees(data, seed);
+    player = buildPlayer(data);
+    document.getElementById('loading').style.display = 'none';
+  });
+}
+
+// Regenerate (typed-seed) JS disabled alongside its markup above.
+// document.getElementById('regenBtn').addEventListener('click', () => {
+//   const input = document.getElementById('seedInput');
+//   let seed = parseInt(input.value, 10);
+//   if(isNaN(seed)) seed = Math.floor(Math.random() * 100000);
+//   input.value = seed;
+//   generateAndBuild(seed);
+// });
+
+document.getElementById('randomBtn').addEventListener('click', () => {
+  const seed = Math.floor(Math.random() * 100000);
+  document.getElementById('seedInput').value = seed;
+  generateAndBuild(seed);
+});
+
+/* =========================================================================
+   SECTION 10 — RENDER LOOP
+   ========================================================================= */
+// IMPURE by nature — the render loop mutates camera/player state every
+// frame and calls renderer.render. Nothing here to extract; a loop that
+// runs forever and draws to the screen can't be a pure function.
+function animate(t){
+  requestAnimationFrame(animate);
+  if(!camState.interacted) camState.azimuth += 0.0015; // slow ambient rotation until touched
+  updateMovement();
+  updateCameraPosition();
+  if(player){
+    player.position.set(playerX, playerY + Math.sin(t*0.002)*0.05, playerZ);
+    // facing_math_001.md, checked three times before this line was written:
+    // theta = azimuth + PI makes the model's front match the camera's
+    // view direction. Applied every frame, unconditionally — not just
+    // while a movement key is held — so camera and player can't drift out
+    // of sync by standing still and orbiting the camera around.
+    if(cameraMode === 'third') player.rotation.y = camState.azimuth + Math.PI;
+  }
+  renderer.render(scene, camera);
+}
+
+// initial world
+const initialSeed = Math.floor(Math.random() * 100000);
+document.getElementById('seedInput').value = initialSeed;
+generateAndBuild(initialSeed);
+requestAnimationFrame(animate);
+</script>
+</body>
+</html>
