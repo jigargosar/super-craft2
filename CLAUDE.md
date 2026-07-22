@@ -2,6 +2,10 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
+## Session start
+
+- At the start of every new session in this project, invoke the discuss-only skill.
+
 ## Stack
 
 React 19, TypeScript 7, Vite 8, Tailwind 4 (via `@tailwindcss/vite`), pnpm. `@react-three/fiber` 9, `@react-three/drei` 10, `three` 0.185.
