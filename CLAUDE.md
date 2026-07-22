@@ -42,3 +42,7 @@ When re-indexing (`scrape_docs`) after an embedding-model change, use these libr
 
 - `docs/reference/lib-src/` holds full vendored clones of drei/fiber/three/three-stdlib. Their `docs/` subfolders are fair game to read for reference (e.g., API questions). But it's not part of this app: don't edit it, don't include it in codebase-wide searches/reviews by default, and don't be surprised by its size (~950MB, three.js clone alone, with a nested `.git`). It's gitignored and excluded from Vite's dev-server watch (`vite.config.ts`).
 - `docs/code-review-001.md` contains open findings with a "Decision: pending" status per item — check before assuming an issue is unaddressed or already fixed.
+
+## Git
+
+- This repo has no remote configured — skip `git push` (and `--follow-tags`) commands; commit-only is the norm here.
