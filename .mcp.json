@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "docs": {
+      "command": "npx",
+      "args": ["-y", "@arabold/docs-mcp-server@latest", "mcp", "--protocol", "stdio"]
+    }
+  }
+}
