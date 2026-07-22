@@ -22,7 +22,7 @@ export function App() {
 
     return (
         <div className="relative h-screen w-screen bg-sky-200">
-            <Canvas shadows>
+            <Canvas shadows="percentage">
                 <fog attach="fog" args={['#bfe3f2', 80, 260]} />
                 <ambientLight intensity={0.55} />
                 <directionalLight
