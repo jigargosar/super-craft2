@@ -176,6 +176,50 @@ Options:
 
 ---
 
+## 9. Unverified claim: no drei equivalent for geometry-from-arrays
+
+**File:** `src/components/Terrain.tsx` (raw `THREE.BufferGeometry` construction from voxel-mesh arrays)
+
+CLAUDE.md's "Terrain architecture" section asserts there's no `drei` helper for
+building a `BufferGeometry` from custom voxel-mesh output. This was never
+checked against the vendored `drei`/`three-stdlib` source or the `docs` MCP
+server — it's an assumption carried over from an earlier research pass, not a
+verified fact.
+
+Options:
+1. Fix now — search vendored `drei`/`three-stdlib` source (or query the
+   `docs` MCP server) for any geometry-from-arrays helper; update CLAUDE.md
+   to state the verified answer either way.
+2. Skip — leave the current wording as a reasonable assumption, low risk if
+   wrong.
+3. Investigate further — none needed beyond option 1; it's a direct lookup.
+
+**Decision: pending**
+
+---
+
+## 10. Candidate: `KeyboardControls` for `FlyMovement.tsx`
+
+**File:** `src/components/FlyMovement.tsx:16` (raw `window.addEventListener('keydown'/'keyup')` + ref for key state)
+
+Confirmed present in vendored `drei` 10.7.7 source
+(`src/web/KeyboardControls.tsx`): a `KeyboardControls` component +
+`useKeyboardControls` hook for structured keyboard input in R3F apps. Not yet
+confirmed whether it actually fits this project's WASD + Space/Shift
+fly-movement pattern, or whether refactoring is worth it.
+
+Options:
+1. Fix now — read the `KeyboardControls`/`useKeyboardControls` API in the
+   vendored source (or via the `docs` MCP server) and refactor
+   `FlyMovement.tsx` if it fits.
+2. Skip — current raw listener approach works, no bug driving this.
+3. Investigate further — read the API first without committing to a refactor
+   decision yet.
+
+**Decision: pending**
+
+---
+
 ## Recap
 
 All 8 items above are open — no fixes have been applied yet. Use this file as
