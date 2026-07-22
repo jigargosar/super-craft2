@@ -25,3 +25,6 @@ elm-stuff
 
 # Vendored library source clones (reference-only, not part of the app)
 docs/reference/lib-src
+
+# Local vector DB data
+lancedb

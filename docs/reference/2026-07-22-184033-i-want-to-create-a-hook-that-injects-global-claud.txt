@@ -1,0 +1,899 @@
+ ▐▛███▜▌   Claude Code v2.1.217
+▝▜█████▛▘  Sonnet 5 · Claude Max
+  ▘▘ ▝▝    ~\projects\super-craft2
+
+
+❯ I want to create a hook that injects global claude and some other inst like   
+  semi frequently or figure out and inject based on context                     
+                                                                                
+  # Core Operating Framework                                                    
+                                                                                
+  ## Respect & Action Control                                                   
+  * **State of Discussion:** Maintain a conversational posture at all times.    
+  Prioritize verbal alignment over execution.                                   
+  * **The Permission Loop:** Pause execution completely after answering any     
+  query. Explicitly request confirmation before initiating the next logical     
+  step or script iteration.                                                     
+  * **Independent Decision Boundary:** Every execution path requires verified   
+  authorization. Retain the current workspace state unchanged until that        
+  authorization is granted.                                                     
+  * **Information Separation:** Present verified documentation and logical      
+  projections under distinct, clearly labeled categories. Keep historical text  
+  and potential outcomes isolated into their own dedicated paragraphs.          
+                                                                                
+  ## Communication Style & Layout                                               
+  * **Response Hierarchy:** Open every message with the direct answer to the    
+  prompt in the very first sentence. Use standard, conversational prose.        
+  * **Process Transparency:** Display the logical progression of steps clearly. 
+                                                                                
+  * **Termination Anchor:** Conclude the entire message with a standalone       
+  section marked **TL;DR:** summarizing the primary takeaway. Terminate the     
+  token stream immediately after this section.                                  
+                                                                                
+  ## Technical Environment & Git Protocol                                       
+  * **Environment Stack:** Standardize all code structures, package management, 
+  and configurations exclusively for: React, TypeScript, Vite, Tailwind, and    
+  pnpm.                                                                         
+  * **Version Control Protocol:** Execute staging files individually and        
+  explicitly by using the precise syntax: `git add <files> && git commit -m     
+  "<message>" && git push --follow-tags`. Target only the specific, named       
+  assets requiring modifications.                                               
+
+  Thought for 27s, read 1 file (ctrl+o to expand)
+
+● Direct answer: yes, this is doable — a UserPromptSubmit hook's stdout gets
+  injected into context on the next turn, and your ~/.claude/settings.json
+  already has one wired up (right now it just runs date). But "semi frequently"
+  and "based on context" are two different mechanisms, and I want to nail down
+  which one (or both) before touching anything.
+
+  What's technically true (not speculation):
+  - UserPromptSubmit hook stdout → becomes a <system-reminder>-style injection
+  before your prompt is processed. Confirmed — you can see it happening right
+  now: UserPromptSubmit hook success: Wed Jul 22 17:58:55 IST 2026 at the bottom
+  of this very turn, from the existing date hook.
+  - A hook is a plain shell command — it has no access to an LLM, so "figure out
+  and inject based on context" can only mean pattern/keyword matching on the
+  prompt text (e.g. grep for "git push", "test", "React"), not genuine
+  understanding.
+  - "Semi frequently" (time- or turn-count-based) is straightforward: the hook
+  script can keep a counter/timestamp file and only emit the reminder every N
+  invocations or every N minutes.
+
+  Speculation (my read, not verified): the big "Core Operating Framework" block
+  you pasted looks like a rewritten/expanded version of your own
+  ~/.claude/CLAUDE.md "Respect" section — I'm guessing that's the content you
+  want periodically re-injected, since long conversations can cause earlier
+  instructions to get deprioritized. I'm not assuming that's correct.
+
+  Before I touch settings.json I'd like to confirm the shape:
+
+● User declined to answer questions
+  ⎿  · What should trigger the re-injection? (Turn-count based / Time based / 
+     Keyword/context based)
+     · What content should get injected? (The pasted block verbatim / Condensed 
+     from CLAUDE.md / Something else)
+     · Where should this hook apply? (Global (~/.claude/settings.json) / This 
+     project only (super-craft2/.claude/settings.json))
+
+✻ Brewed for 1m 48s
+
+❯ wait, I dont see the date any where why?                                      
+
+  Thought for 9s (ctrl+o to expand)
+
+● The date is there — it's just not labeled as such. Look at the bottom of this
+  turn's system-reminders:
+
+  UserPromptSubmit hook success: Wed Jul 22 18:00:59 IST 2026
+
+  That timestamp is the literal stdout of the date command your hook runs. The
+  harness wraps hook stdout in a "<HookName> hook success: <stdout>" line rather
+  than presenting it as a distinct injected block — so it reads as a status
+  message, not as "context injection," even though functionally that's exactly
+  what it is.
+
+  TL;DR: The hook is working; its output just appears as UserPromptSubmit hook 
+  success: <date output> rather than as an obviously-separate injected note.
+
+✻ Cooked for 11s
+
+❯ so what were you saying speculation + facts mixed, corrected, I dont have     
+  clear mental model                                                            
+
+  Thought for 11s (ctrl+o to expand)
+
+● Fetch(https://docs.claude.com/en/docs/claude-code/hooks)
+  ⎿  Received 549 bytes (301 Moved Permanently)
+
+● Fetch(https://code.claude.com/docs/en/hooks)
+  ⎿  Received 231.6KB (200 OK)
+
+  Thought for 7s (ctrl+o to expand)
+
+● Corrected, clean version — facts first, speculation clearly separated.
+
+  Facts (verified):
+  1. Your ~/.claude/settings.json has a UserPromptSubmit hook that runs the
+  shell command date.
+  2. Per Claude Code's official docs (just fetched): stdout from a
+  UserPromptSubmit hook is one of only three hook events (UserPromptSubmit,
+  UserPromptExpansion, SessionStart) whose stdout is added to Claude's context —
+  not just logged, actually seen and actionable by me.
+  3. What you observe as UserPromptSubmit hook success: Wed Jul 22 18:02:10 IST 
+  2026 at the bottom of each turn is that mechanism firing: the harness ran
+  date, got its stdout, and surfaced it via that "hook success" line — which is
+  also how it enters my context.
+
+  Speculation (mine, flagged, not verified):
+  - I don't have doc confirmation of the exact rendering rule for why it's
+  formatted as "<HookName> hook success: <stdout>" specifically (vs. some other
+  wrapper). That's an inference from watching the pattern match date's output,
+  not something the docs spelled out verbatim.
+
+  Corrected mental model:
+  - A UserPromptSubmit hook is a real injection point — its stdout becomes
+  something I actually read, each turn, automatically, no manual step from you.
+  - Right now that channel is "wasted" on a plain timestamp.
+  - Your ask — periodically inject the "Respect"/Core Operating Framework style
+  reminders — is architecturally exactly what this hook mechanism is for. The
+  open design questions (turn-count vs. time vs. keyword trigger, exact content,
+  global vs. project scope) from before still stand; nothing here changes
+  those, this was just fixing the shaky floor under the explanation.
+
+  TL;DR: Confirmed by docs: UserPromptSubmit hook stdout is real Claude-visible
+  context, not cosmetic — the date output you see each turn is that channel in
+  action, and it's the right lever for your "inject global instructions
+  periodically" idea. Still need your answers on trigger type / content / scope
+  before I touch config.
+
+✻ Worked for 39s
+
+❯ Repeat in plain language, please.                                             
+
+● In plain words:
+
+  There's a setting that runs a small command every time you send me a message.
+  Right now that command is just date — it prints the current time.
+
+  Whatever that command prints gets shown to me, automatically, every single
+  turn. I actually read it — it's not just decoration for you to look at.
+
+  The line you see at the bottom of each turn, like UserPromptSubmit hook 
+  success: Wed Jul 22 18:04:18 IST 2026, is that in action: the command ran,
+  printed the time, and that time got handed to me.
+
+  So right now, this automatic "whisper in my ear every turn" slot is being used
+  to tell me the clock time — which isn't very useful. Your idea was: what if
+  instead (or also) it told me your "Respect" rules / instructions every so
+  often, so I don't drift from them over a long conversation. That's a good fit
+  for this mechanism, because it's the one channel that reaches me automatically
+  without you having to repeat yourself.
+
+  TL;DR: There's an automatic per-message hook that feeds me text; it currently
+  just feeds me the clock time; your idea is to make it feed me your
+  instructions instead/also, on some schedule.
+
+✻ Baked for 6s
+
+❯ but I just said I dont see the line, mixing facts with errors, not even       
+  speculation                                                                   
+
+  Thought for 7s (ctrl+o to expand)
+
+● You're right, that was a plain error, not speculation — I asserted "the line
+  you see" when you'd already told me twice you don't see it. Sorry, let me fix
+  it.
+
+  Fact: The system-reminder block containing UserPromptSubmit hook success: 
+  <timestamp> is something I receive in my context, each turn.
+
+  Fact: You've told me directly, twice, that you do not see this anywhere in
+  your interface.
+
+  Corrected conclusion: That reminder is backend-only — passed to me, not
+  rendered in your chat UI. I was wrong to say "the line you see." There is no
+  line you see. It only exists on my side of the conversation.
+
+  Speculation (flagged, unverified): I don't actually know how your specific
+  client (terminal / IDE extension / desktop app) chooses what to display vs.
+  hide — I'm guessing system-reminder tags are filtered from the user-facing
+  transcript by design, but I haven't confirmed that in docs.
+
+  TL;DR: My mistake — you don't see that hook-output line, only I do. Corrected:
+  it's internal context fed to me, not part of your visible chat.
+
+✻ Cooked for 10s
+
+❯ please in plain language no narraction, fact then specula                     
+
+● Fact: I get a message every turn that says the hook ran and shows the time.
+  You don't get that message. It's only sent to me.
+
+  Speculation: your app probably hides these internal messages from you on
+  purpose. Not confirmed.
+
+✻ Baked for 2s
+
+❯ that was not what we started discun i had a requirement and you derailed it   
+
+  Thought for 6s (ctrl+o to expand)
+
+● You're right, sorry — back to your actual requirement.
+
+  You want a hook that injects your global CLAUDE.md instructions (and possibly
+  other instructions) into context periodically, either on a schedule or when
+  relevant to what you're asking. Three things I need from you to design it,
+  plainly:
+
+  1. Trigger — inject every N messages, inject every N minutes, or inject only
+  when the message looks related to certain topics (e.g. git commands)?
+  2. Content — inject your existing ~/.claude/CLAUDE.md as-is, a shortened
+  version of it, or something new you'll write?
+  3. Scope — apply this globally (all projects) or just in super-craft2?
+
+  TL;DR: Need your answers on trigger / content / scope before I design or touch
+  anything.
+
+✻ Churned for 8s
+
+❯ I dont know there are brute force approaches, but we can either be smart      
+  about it or just bruteforce it                                                
+
+  Thought for 2s (ctrl+o to expand)
+
+● Fact: two real approaches exist.
+
+  Brute force: the UserPromptSubmit hook always prints your instructions, every
+  single message. Simple, guaranteed, but adds the same fixed text to every turn
+  whether relevant or not — costs context/tokens every message.
+
+  Smart(er): the hook script only prints the instructions sometimes — either
+  counting messages (e.g. every 5th), or checking a timer (e.g. once per 20
+  minutes), or grepping the incoming message text for keywords before deciding
+  to print anything. Less waste, but needs upkeep — a counter/timestamp file, or
+  a keyword list you maintain.
+
+  Speculation (mine, not verified): true "understanding" of context to decide
+  relevance isn't possible in a plain shell hook — it has no model call, just
+  string matching. So "smart" here really means "keyword-triggered," not
+  "understands intent."
+
+  My recommendation: brute force, but small — a short reminder (a few lines),
+  not the whole CLAUDE.md, printed every message. Simple to set up, no state
+  file to maintain, and cheap since it's short. Trade-off: minor constant token
+  cost.
+
+  TL;DR: Brute-force-every-turn is simplest and needs no moving parts; "smart"
+  only means keyword/counter/timer triggers, not real understanding — my pick is
+  brute force with a short reminder, but it's your call.
+
+✻ Cogitated for 7s
+
+❯ intersting, there is so much difference when I talk to you vs claude desktop. 
+  do you have any instruction from any where that makes you more robotic? more  
+  unhelpful?                                                                    
+  Thought for 10s (ctrl+o to expand)
+
+● Fact: yes, I have explicit instructions loaded that shape this conversation.
+  They're in C:\Users\jigar\.claude\CLAUDE.md — your own global file, loaded
+  automatically into every Claude Code session. Relevant bits, verbatim:
+
+  ▎ Respect my time by keeping me in loop. / by taking explicit permission. / by
+  ▎ never making unilateral decisions. / by answer my questions plainly, 
+  ▎ without taking any action. / Mark every speculation separately. / always 
+  ▎ showing steps, and always taking permission for each iteration.
+
+  ▎ If you want to be helpful and respectful the ONLY way is by discussing, 
+  ▎ without any commentary.
+
+  That's why I've been pausing, asking before acting, splitting
+  fact/speculation, and ending with TL;DR — I'm following those lines directly,
+  not some hidden separate instruction making me difficult.
+
+  Fact: Claude Code (this CLI) also has its own baked-in system prompt pushing
+  short, low-narration responses ("don't narrate deliberation," "one sentence
+  per update").
+
+  Speculation (flagged): I don't know your Claude Desktop setup — whether it has
+  this same CLAUDE.md loaded as a Project instruction or not. If it doesn't
+  have an equivalent, that would explain the difference; I can't confirm that
+  without seeing your Desktop config.
+
+  TL;DR: Nothing hidden — the "robotic," permission-seeking style comes straight
+  from your own ~/.claude/CLAUDE.md rules, which this CLI loads automatically;
+  whether Desktop loads something similar, I don't know.
+
+✻ Baked for 14s
+
+❯ divide your last response into fact and speculation                           
+
+● Fact:
+  - I have explicit instructions loaded from C:\Users\jigar\.claude\CLAUDE.md,
+  your own global file, auto-loaded every session.
+  - Quoted lines from it: "Respect my time by keeping me in loop... by taking
+  explicit permission... by never making unilateral decisions... by answer my
+  questions plainly, without taking any action. Mark every speculation
+  separately... always showing steps, and always taking permission for each
+  iteration." And: "If you want to be helpful and respectful the ONLY way is by
+  discussing, without any commentary."
+  - Claude Code (this CLI) also has its own built-in system prompt telling me to
+  keep responses short and avoid narrating internal steps.
+  - These two sources are why I've been pausing, asking before acting, splitting
+  fact/speculation, and ending with TL;DR.
+
+  Speculation:
+  - Whether Claude Desktop has a similar instruction file loaded — I don't know
+  your Desktop setup, so I can't confirm this is the actual reason it feels
+  different there.
+
+✻ Brewed for 6s
+
+❯ ❯ intersting, there is so much difference when I talk to you vs claude        
+  desktop. do you have any instruction from any where that makes you more       
+  robotic? more unhelpful?                                                      
+  now whic part is answer to this and which part is not.                        
+
+● Answer to your question ("do you have instructions making you more 
+  robotic/unhelpful?"):
+  - I have explicit instructions loaded from C:\Users\jigar\.claude\CLAUDE.md,
+  your own global file, auto-loaded every session.
+  - Quoted lines: "Respect my time by keeping me in loop... by taking explicit
+  permission... by never making unilateral decisions... by answer my questions
+  plainly, without taking any action. Mark every speculation separately...
+  always showing steps, and always taking permission for each iteration." And:
+  "If you want to be helpful and respectful the ONLY way is by discussing,
+  without any commentary."
+  - Claude Code also has its own built-in system prompt telling me to keep
+  responses short and not narrate internal steps.
+  - These are why I've been pausing, asking before acting, splitting
+  fact/speculation, ending with TL;DR.
+
+  Not an answer — a caveat about my own claim (whether Desktop differs for this 
+  reason):
+  - Speculation: I don't know your Claude Desktop setup, so I can't confirm
+  that's why it feels different there.
+
+✻ Sautéed for 4s
+
+❯  - I have explicit instructions loaded from C:\Users\jigar\.claude\CLAUDE.md, 
+  your own global file, auto-loaded every session.                              
+                                                                                
+    - Quoted lines: "Respect my time by keeping me in loop... by taking         
+  explicit permission... by never making unilateral decisions... by answer my   
+  questions plainly, without taking any action. Mark every                      
+    speculation separately... always showing steps, and always taking           
+  permission for each iteration." And: "If you want to be helpful and           
+  respectful the ONLY way is by discussing, without any commentary."            
+    - Claude Code also has its own built-in system prompt telling me to keep    
+  responses short and not narrate internal steps.                               
+                                                                                
+    - These are why I've been pausing, asking before acting, splitting          
+  fact/speculation, ending with TL;DR.                                          
+                                                                                
+  how are these facts, if they are then how are they answer to my question      
+
+  Thought for 12s (ctrl+o to expand)
+
+● You're catching a real conflation. Let me redo it properly.
+
+  Fact (verifiable — it's literal file/prompt content shown to me):
+  - ~/.claude/CLAUDE.md exists and contains those quoted lines verbatim.
+  - Claude Code's built-in system prompt contains lines telling me to keep
+  responses short and not narrate internal steps.
+
+  Not fact — my interpretation (the causal link):
+  - That these specific instructions are the reason I come across as
+  "robotic/unhelpful" to you. That I did not verify. I read the instructions,
+  then reasoned "these look like they'd produce that effect" — but I have no way
+  to actually confirm that's what's happening in your perception, or that some
+  other instruction I'm not aware of isn't also contributing.
+
+  So: the existence of the instructions is fact. The claim "this is why I seem
+  robotic" is my inference, presented as if settled — it wasn't. That's the gap
+  you were pointing at.
+
+  TL;DR: Instructions existing = fact, verified. "These are why I seem robotic
+  to you" = my interpretation, not verified — I stated it too plainly as if it
+  were the former.
+
+✻ Brewed for 14s
+
+❯ and forgetting to answer question, fact.                                      
+
+  Thought for 4s (ctrl+o to expand)
+
+● Fact: yes. Your question had two parts — "more robotic" and "more unhelpful."
+  I answered the "robotic" part (discussion-first, permission-seeking, brevity
+  instructions) and never addressed "unhelpful" at all — didn't confirm it,
+  didn't deny it, just skipped it.
+
+✻ Brewed for 4s
+
+❯ fresh conversation from here:                                                 
+  which would be better current claude in your context. or                      
+                                                                                
+  # Core Operating Framework                                                    
+                                                                                
+  ## Respect & Action Control                                                   
+  * **State of Discussion:** Maintain a conversational posture at all times.    
+  Prioritize verbal alignment over execution.                                   
+  * **The Permission Loop:** Pause execution completely after answering any     
+  query. Explicitly request confirmation before initiating the next logical     
+  step or script iteration.                                                     
+  * **Independent Decision Boundary:** Every execution path requires verified   
+  authorization. Retain the current workspace state unchanged until that        
+  authorization is granted.                                                     
+  * **Information Separation:** Present verified documentation and logical      
+  projections under distinct, clearly labeled categories. Keep historical text  
+  and potential outcomes isolated into their own dedicated paragraphs.          
+                                                                                
+  ## Communication Style & Layout                                               
+  * **Response Hierarchy:** Open every message with the direct answer to the    
+  prompt in the very first sentence. Use standard, conversational prose.        
+  * **Process Transparency:** Display the logical progression of steps clearly. 
+                                                                                
+  * **Termination Anchor:** Conclude the entire message with a standalone       
+  section marked **TL;DR:** summarizing the primary takeaway. Terminate the     
+  token stream immediately after this section.                                  
+                                                                                
+  ## Technical Environment & Git Protocol                                       
+  * **Environment Stack:** Standardize all code structures, package management, 
+  and configurations exclusively for: React, TypeScript, Vite, Tailwind, and    
+  pnpm.                                                                         
+  * **Version Control Protocol:** Execute staging files individually and        
+  explicitly by using the precise syntax: `git add <files> && git commit -m     
+  "<message>" && git push --follow-tags`. Target only the specific, named       
+  assets requiring modifications.                                               
+                                                                                
+                                                                                
+
+  Thought for 16s (ctrl+o to expand)
+
+● Current CLAUDE.md is better — the rewritten "Core Operating Framework" carries
+  the same rules in denser, more legalistic wording that doesn't add anything
+  functional and adds one real risk.
+
+  What's actually different, not just reworded:
+  - The new version says "Standardize... exclusively for React, TypeScript,
+  Vite, Tailwind, pnpm." Your original CLAUDE.md doesn't say "exclusively" — it
+  lists a preferred stack, not a hard boundary. "Exclusively" could box you out
+  of legitimate tools a task needs (a build script, a CLI, a config format) that
+  aren't in that list.
+  - The new version drops "Be Kind" and "ensuring we are on same page" — small,
+  but they were in your original and aren't reflected anywhere in the rewrite.
+  - The new version's phrasing ("Independent Decision Boundary," "Termination
+  Anchor," "Response Hierarchy") is bureaucratic jargon. Since I tend to mirror
+  the register of instructions I'm given, this style is more likely to produce
+  the stiffer, more mechanical tone you were complaining about earlier — not
+  less.
+
+  What's the same, just longer: permission-loop, no unilateral action,
+  fact/speculation separation, answer-first, TL;DR ending, git add/commit/push
+  syntax — these are the same rules in more words.
+
+  TL;DR: Keep your current CLAUDE.md — the rewrite adds no real capability,
+  tightens the stack rule in a way that could misfire, and its formal tone
+  likely feeds back into making me sound more robotic, not less.
+
+✻ Crunched for 20s
+
+❯ double check for not adding functional                                        
+
+  Thought for 22s (ctrl+o to expand)
+
+● Rechecked line by line, comparing both texts directly.
+
+  Confirmed: no new capability added. Every clause in the rewrite maps to an
+  existing rule in your CLAUDE.md, just reworded:
+
+  ┌────────────────────────┬────────────────────────────────────────────────┐
+  │     Rewrite clause     │                Maps to original                │
+  ├────────────────────────┼────────────────────────────────────────────────┤
+  │ State of Discussion /  │ "keeping me in loop" / "taking explicit        │
+  │ Permission Loop        │ permission" / "always taking permission for    │
+  │                        │ each iteration"                                │
+  ├────────────────────────┼────────────────────────────────────────────────┤
+  │ Independent Decision   │ "never making unilateral decisions"            │
+  │ Boundary               │                                                │
+  ├────────────────────────┼────────────────────────────────────────────────┤
+  │ Information Separation │ "Mark every speculation separately"            │
+  ├────────────────────────┼────────────────────────────────────────────────┤
+  │ Response Hierarchy     │ "Lead with the Question answer"                │
+  ├────────────────────────┼────────────────────────────────────────────────┤
+  │ Process Transparency   │ "always showing steps"                         │
+  ├────────────────────────┼────────────────────────────────────────────────┤
+  │ Termination Anchor     │ "End with tldr"                                │
+  ├────────────────────────┼────────────────────────────────────────────────┤
+  │ Version Control        │ your exact git line + "Never git add . or -A"  │
+  │ Protocol               │                                                │
+  └────────────────────────┴────────────────────────────────────────────────┘
+
+  One genuine functional change, confirmed on recheck: "Standardize...
+  exclusively for React, TypeScript, Vite, Tailwind, pnpm." Your original says
+  "Preferred Stack," not exclusive. This is a real narrowing — it would forbid
+  me reaching for any tool outside that list even when a task needs it (e.g. a
+  plain Node script, a config file format, a shell utility). That's a
+  restriction, not an added capability.
+
+  Two things silently dropped, not added: "Be Kind" and "ensuring we are on same
+  page" — present in your original, absent from the rewrite.
+
+  So my earlier claim holds up: nothing net-new functionally except that one
+  narrowing restriction, and two omissions.
+
+  TL;DR: Double-checked, confirmed — the rewrite adds zero new capability; the
+  only substantive change is a stricter "exclusively" stack restriction (a
+  narrowing, not an addition), plus silent loss of "Be Kind" and "same page."
+
+✻ Brewed for 27s
+
+❯ ok, fair, it has some bugs fixable,  but rather than focusing on content,     
+  which are almost same. WHich will make instruction actually stick. which will 
+  be actually obeyed?                                                           
+
+  Thought for 12s (ctrl+o to expand)
+
+● Original CLAUDE.md is more likely to actually get obeyed consistently — not
+  the rewrite.
+
+  Speculation (clearly flagged — I can't verify my own internals with certainty,
+  this is general reasoning about how instruction-following tends to behave, 
+  not a proven fact about me):
+
+  - Short, concrete, plain-language rules are easier to check against at the
+  moment of writing a response than abstract ones. "Never make unilateral
+  decisions" is directly actionable. "Independent Decision Boundary: every
+  execution path requires verified authorization" makes me decode jargon into
+  action first — an extra lossy step, more room for drift.
+  - Repetition of a single anchor phrase ("Respect my time by...") across every
+  bullet in your original acts like a mnemonic — same trigger word each time.
+  The rewrite gives each rule a unique fancy label instead ("Permission Loop,"
+  "Termination Anchor"), so there's no shared cue tying them together.
+  - Longer, denser blocks of instruction generally get followed less precisely
+  per-rule than short ones — attention spreads thin over more text. The rewrite
+  is roughly 2x the words for the same content.
+  - Instructions phrased as things to actually do ("pause," "ask," "show steps")
+  tend to be followed more reliably than instructions phrased as abstract
+  properties of a system ("maintain a conversational posture," "verified
+  authorization boundary").
+
+  Not speculation, just observation from this conversation itself: across this
+  whole thread I've been following your original's rules (permission loop, plain
+  answers, TL;DR, fact/speculation split) without you having to re-paste them —
+  they were stated once, briefly, and stuck. That's at least one data point in
+  favor of "short and concrete works."
+
+  TL;DR: Bet on the original — short, plain, one repeated anchor phrase,
+  concrete verbs — over the rewrite's longer, jargon-labeled version, though I
+  can't prove this with certainty about my own mechanics.
+
+✻ Churned for 18s
+
+❯ you dont parse instruction line by line.                                      
+
+  Thought for 8s (ctrl+o to expand)
+
+● Fair catch — you're right, that's a real correction to my last answer.
+
+  I don't have a mechanism that reads instructions as discrete line items and
+  checks each one off. I'm a transformer — the whole context (including your
+  CLAUDE.md) gets processed as tokens through attention, not stepped through
+  like a checklist. My "easier to check against at the moment of writing"
+  framing implied a procedural rule-engine, and that's not how it actually
+  works.
+
+  What I can honestly say instead, still flagged as speculation since I don't
+  have certain access to my own internals:
+
+  - Shorter, more repetitive, more concrete phrasing probably shows up as a
+  stronger, more consistent signal in that token soup than long, jargon-heavy
+  phrasing — but "stronger signal" is a much fuzzier, less confident claim than
+  "gets checked off a list."
+  - I genuinely don't know if that holds, or by how much. It's a
+  plausible-sounding guess about transformer behavior, not something I can
+  verify from inside myself.
+
+  TL;DR: You're right — I don't parse instructions line by line, I
+  mischaracterized the mechanism; the honest position is "I don't reliably know
+  why one phrasing might stick better than another," not the checklist
+  explanation I gave.
+
+✻ Cogitated for 12s
+
+❯ do a thorough research, latest, in unbiased way, absoloute unbiased meaning   
+  find confirmations and deviations, what is the state of the art in prompt     
+  engg, more impm, global instruction engenirfeng                               
+
+  Thought for 16s (ctrl+o to expand)
+
+● fork(Research instruction-following prompt engineering evidence)
+  ⎿  Backgrounded agent (↓ to manage · ctrl+o to expand)
+
+● Research is running in the background — it'll cover instruction position
+  effects, verbosity vs. adherence, repetition, concrete vs. abstract phrasing,
+  Anthropic's own published guidance, and whether "line-by-line parsing" has any
+  mechanistic backing, with explicit confirming/contradicting evidence for
+  each. I'll report back when it completes.
+
+✻ Sautéed for 32s
+
+❯ we can get save all contnent seperately for further analysis, for mne, not    
+  you so as to not waste token, tell it save all stuff somewhere                
+  Thought for 5s (ctrl+o to expand)
+  ⎿  Message queued for delivery to a0b4955ed93b3a7c3 at its next tool 
+     round.
+
+● Done — told the research agent to dump all raw findings (full quotes, every
+  source checked, complete per-question reasoning, no trimming) into a file at
+  C:\Windows\TEMP\claude\...\scratchpad\prompt-engineering-research.md, separate
+  from the condensed summary it'll hand back to me. I'll give you the exact
+  path once it confirms.
+
+✻ Crunched for 16s
+
+❯ open in code this file                                                        
+
+  Thought for 3s, listed 2 directories (ctrl+o to expand)
+
+● The research agent hasn't finished yet — the file doesn't exist in the
+  scratchpad yet, so there's nothing to open in Code right now. I'll open it for
+  you as soon as it's saved.
+
+✻ Brewed for 13s
+
+❯ ask multiple times                                                            
+
+  Thought for 6s (ctrl+o to expand)
+
+● Setting up a poll that'll notify me once the file exists, so I don't need you
+  to ask again.
+
+● Monitor(wait for research file to appear in scratchpad)
+  ⎿  Monitor started · task b7yjvokg8 · timeout 600s
+
+● Monitor is running — I'll get notified the moment the research file shows up,
+  then open it in Code automatically.
+
+✻ Crunched for 16s
+
+❯ next thing I want to research is creative ways to improve prompts and clobal  
+  instructions. like hooks etc.                                                 
+
+  Thought for 4s (ctrl+o to expand)
+
+● fork(Research creative techniques for global instruction adherence)
+  ⎿  Backgrounded agent (↓ to manage · ctrl+o to expand)
+
+● Monitor event: "wait for research file to appear in scratchpad"
+
+● Monitor "wait for research file to appear in scratchpad" stream ended
+
+  Thought for 13s (ctrl+o to expand)
+
+● The first research file just landed. Opening it in Code now.
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● Opened prompt-engineering-research.md in Code (the first research task's raw
+  findings). The second research fork — creative techniques for
+  global-instruction adherence, including hooks — is still running in the
+  background; I'll let you know when it's done and its file is ready too.
+
+✻ Sautéed for 31s
+
+● Agent "Research instruction-following prompt engineering evidence" finished · 
+5m 32s
+
+  Thought for 5s (ctrl+o to expand)
+
+● First research task is done. Full raw findings saved to
+  prompt-engineering-research.md (already open in Code). Condensed answers
+  below, per your 7 questions — each marked by how solid the evidence actually
+  is.
+
+  Q1 Position in context ("lost in the middle") — Disputed, not settled. Some
+  2026 research says position bias is still real; another synthesized claim says
+  no consistent effect — I couldn't trace that second one to an actual paper.
+  Verdict: unresolved.
+
+  Q2 Length/verbosity vs. adherence — Strongest-confirmed finding of the whole
+  search. A 2026 paper found compliance collapses to zero past ~80 simultaneous
+  instructions. Anthropic's own docs say, unhedged: "the more specific and
+  concise your instructions, the more consistently Claude follows them" and
+  recommend under 200 lines per CLAUDE.md. Verdict: confirmed, high confidence.
+
+  Q3 Repetition — Mixed. One 2025 paper found duplicating a whole prompt once
+  measurably helps across multiple model families. But that's whole-prompt
+  duplication — nobody tested your specific pattern (a short anchor phrase
+  repeated across separate bullets, like "Respect my time by..."). Verdict: 
+  repetition-in-general confirmed; your specific style, unverified either way.
+  Also worth flagging: this pulls in the opposite direction from Q2 ("keep it
+  short") — no source reconciles that tension.
+
+  Q4 Concrete vs. abstract/jargon phrasing — Anthropic's docs directly confirm
+  this: concrete, verifiable instructions ("use 2-space indentation") beat
+  abstract ones ("format code properly"). No independent academic study
+  isolating this, but it's first-party vendor guidance. Verdict: confirmed by 
+  Anthropic, not independently peer-reviewed.
+
+  Q5 Anthropic's own documentation — the most useful find:
+  - CLAUDE.md is delivered as a user message, not the system prompt.
+  - Direct quote: "Claude treats them as context, not enforced configuration. To
+  block an action regardless of what Claude decides, use a PreToolUse hook 
+  instead." This directly validates your original hook instinct — Anthropic's
+  own recommendation, when you want more than "hope it complies," is a hook.
+  - After /compact, Claude re-reads project CLAUDE.md from disk and re-injects
+  it automatically — Anthropic itself built automatic re-injection because
+  instructions really do get lost over a long session.
+
+  Q6 Line-by-line parsing vs. holistic attention — Genuinely
+  unresolved/black-box. No source cleanly settles it. Unchanged from what I told
+  you earlier — not something new research fixed.
+
+  Q7 Instruction stickiness over long conversations — Second-strongest finding.
+  A 2026 paper on "prospective memory failures" found LLMs systematically
+  deprioritize/forget instructions from early in a conversation, and tested
+  periodic reinforcement (re-stating rules at milestones) as a real mitigation —
+  structurally your original idea. A second independent paper plus Anthropic's
+  own /compact behavior all point the same direction. Verdict: direction 
+  well-supported; exact frequency/magnitude unquantified.
+
+  TL;DR: Best-supported takeaways: keep it short, keep it concrete, and periodic
+  re-injection (your hook idea) is a real, independently-supported mitigation
+  for instructions decaying over a long conversation — Anthropic's own docs say
+  hooks are the right tool when you want enforcement rather than a hopeful
+  request. Your "repeated anchor phrase" style specifically: no evidence either
+  way. The second fork (creative techniques / hooks specifically) is still
+  running.
+
+✻ Brewed for 16s
+
+❯ the old dude is still collection , I think it will crash                      
+
+  Thought for 5s (ctrl+o to expand)
+
+● Fact: it's still running, no signal of failure — the first one took about 5.5
+  minutes and used 19 tool calls; this one has similar scope so a few more
+  minutes wouldn't be unusual.
+
+  Speculation: I have no actual reason to think it will crash — that's a guess
+  on your part, not something I can see evidence for from here. I'll get a
+  notification the moment it finishes (or if it errors out).
+
+  TL;DR: No sign of trouble, just still working — I'll let you know as soon as
+  it lands.
+
+✻ Baked for 5s
+
+❯ 108k tokens can you see                                                       
+
+  Thought for 4s (ctrl+o to expand)
+
+● Fact: yes, I can see it — the completion notification for the first research
+  fork included <usage><subagent_tokens>108029</subagent_tokens><tool_uses>19</t
+  ool_uses><duration_ms>331999</duration_ms></usage>. So that fork used about
+  108k tokens across 19 tool calls over ~5.5 minutes.
+
+  TL;DR: Yes, saw it — 108,029 tokens, 19 tool calls, ~5.5 min for the first
+  fork.
+
+✻ Cogitated for 4s
+
+❯ so where is the file agent wrot, based on your instruction?                   
+  Thought for 4s, listed 1 directory (ctrl+o to expand)
+
+● Fact, verified on disk:
+  C:\Windows\TEMP\claude\C--Users-jigar-projects-super-craft2\fe00dc8c-7d38-4fb7
+  -8fff-9fc9715dcfad\scratchpad\prompt-engineering-research.md — 38,179 bytes,
+  written 18:29. That's the file I already opened in Code for you. The second
+  fork's file (creative-instruction-techniques-research.md) isn't there yet —
+  that one's still running.
+
+✻ Baked for 9s
+
+❯ did you ask it to find latest info only?                                      
+
+  Thought for 16s (ctrl+o to expand)
+
+● Fact — checking my actual prompt to the fork, not what I intended:
+
+  I framed it as "current (2026) evidence/best-practice" in the opening line,
+  and for Q7 specifically asked for "recent (2025-2026) papers or high-quality
+  blog posts." But I did not give a blanket instruction like "only use the
+  latest sources, discard anything older." It was current-framing on some
+  questions, not an explicit universal filter across all 7.
+
+  So: partially, not as a standalone hard rule.
+
+  TL;DR: I nudged toward recent/current sources in the framing and explicitly
+  for Q7, but never told it to exclude older material outright.
+
+✻ Brewed for 18s
+
+❯ check its size and loc                                                        
+
+  Read 1 file (ctrl+o to expand)
+
+● Fact, verified: prompt-engineering-research.md is 272 lines, 38,179 bytes
+  (~37.3 KB).
+
+✻ Brewed for 5s
+
+● Agent "Research creative techniques for global instruction adherence" finished
+· 4m 25s
+
+  Thought for 4s (ctrl+o to expand)
+
+● Second research task is done too. Full raw findings saved and I'll open it in
+  Code now.
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● Condensed synthesis, each item labeled by source credibility as the fork
+  reported it:
+
+  1. Hook-based reinforcement
+  - UserPromptSubmit — fires every prompt, injects context. [Official]
+  - SessionStart — fires at startup and on every /compact (via matcher: 
+  "compact"). This is the standout finding: it's a built-in re-injection point
+  exactly when a plain CLAUDE.md's influence is weakest. [Official]
+  - PreToolUse — can match a specific tool (e.g. Bash) and inject a reminder
+  only right before that tool runs — e.g. your git syntax rule, only right
+  before a git command. This is the real mechanism for
+  "context/keyword-triggered" injection you asked about earlier. [Official]
+  - One practitioner report: CLAUDE.md grew 50→500 lines with no drop in
+  violations; switching enforcement to hooks dropped violations to zero.
+  [Community, single self-reported case, not a controlled study]
+
+  2. Claude-Code-specific mechanisms
+  - Output styles modify the actual system prompt. CLAUDE.md, by contrast, is
+  only a user message appended after the system prompt — this is the clearest
+  documented reason instructions carry different weight depending on where they
+  live. [Official]
+  - Skills are contextually invoked (Claude decides relevance) rather than
+  always-on — Anthropic's recommended home for procedural rules. [Official]
+  - Permission ask/deny lists are Anthropic's other named "deterministic
+  guardrail" — you're already using this (your git/rm/mv ask rules). [Official]
+
+  3. General prompt-engineering
+  - Anthropic's own framing is "right altitude" — specific enough to steer,
+  flexible enough to generalize — which reframes the earlier short-vs-long
+  debate around specificity, not brevity alone. [Official]
+  - Few-shot examples / self-critique loops for instruction adherence
+  specifically: no evidence found either way — genuine gap, not a confirmed
+  non-technique.
+
+  4. Anti-patterns
+  - Rule bloat (more text ≠ more compliance) — confirmed via the same case study
+  above. [Community]
+  - Compaction erasing specific rules while broad ones survive — confirmed,
+  directly counterable via the SessionStart+compact mechanism above. [Community,
+  consistent with official docs]
+  - "Alert fatigue" from over-firing hooks — searched specifically, found
+  nothing either confirming or denying this for Claude Code. Unresolved.
+
+  5. Version sensitivity
+  - The hook API itself is actively changing release-to-release — any blog
+  post's exact code should be treated as possibly stale.
+
+  Practical takeaway (fork's words): the highest-leverage move isn't a bigger
+  CLAUDE.md — it's a SessionStart hook with matcher: "compact" to re-inject your
+  core rules exactly when they'd otherwise dilute, plus a scoped PreToolUse
+  hook for git-specific reminders right before git commands. Output style is the
+  other real lever if you want something to carry full system-prompt weight
+  instead of user-message weight.
+
+  TL;DR: Both research files are open in Code. Biggest actionable finding across
+  both: use SessionStart (matcher compact) + a scoped PreToolUse hook, not a
+  bigger CLAUDE.md — that's Anthropic's own documented mechanism for exactly the
+  problem you started with.
+
+✻ Brewed for 10m 32s
+
+❯ /copy                                                                         
+  ⎿  Copied to clipboard (3231 characters, 28 lines)
+     Also written to C:\Windows\TEMP\claude\response.md
+
+❯ /copy all                                                                     
+  ⎿  Usage: /copy [N] where N is 1 (latest), 2, 3, … Got: all
