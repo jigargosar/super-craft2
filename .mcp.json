@@ -2,7 +2,12 @@
   "mcpServers": {
     "docs": {
       "command": "npx",
-      "args": ["-y", "@arabold/docs-mcp-server@latest", "mcp", "--protocol", "stdio"]
+      "args": ["-y", "@arabold/docs-mcp-server@latest", "mcp", "--protocol", "stdio"],
+      "env": {
+        "OPENAI_API_KEY": "lmstudio",
+        "OPENAI_API_BASE": "http://127.0.0.1:1234/v1",
+        "DOCS_MCP_EMBEDDING_MODEL": "openai:text-embedding-nomic-embed-text-v1.5"
+      }
     }
   }
 }
