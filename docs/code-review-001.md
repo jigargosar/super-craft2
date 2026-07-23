@@ -64,7 +64,15 @@ Options:
 3. Investigate further — screenshot both wall orientations to confirm the
    visual defect before touching the mesher.
 
-**Decision: pending**
+**Decision: investigate first (option 3) — not yet done.** Reading the
+mesher more closely (2026-07-23): the doc's proposed "swap `uvW`/`uvH` for
+axis 0" is *not* the actual fix. The `axis === 0` ternary at `mesh.ts:151`
+only changes the repeat *counts*. The real defect is orientation: for
+x-facing walls, `du` runs along world-y and `dv` along world-z, so the UV
+v-axis (`p0→p3`) runs horizontally (z) instead of vertically (y) — rotating
+the grass stripe 90°. A correct fix transposes the per-vertex UV assignment
+for axis 0, and must be screenshot-verified before/after. Deferred to its own
+visual-polish task, not part of the "safe batch."
 
 ---
 
@@ -85,7 +93,10 @@ Options:
 3. Investigate further — verify how often players actually pitch that far
    before prioritizing.
 
-**Decision: pending**
+**Decision: fix now (option 1) — not yet applied.** After `direction.y = 0`
+in `FlyMovement.tsx`, guard the zero-length case (skip the frame or fall back
+to a stored heading) so WASD keeps working when looking straight up/down.
+Part of the safe batch.
 
 ---
 
@@ -102,7 +113,10 @@ Options:
 2. Skip — minor annoyance, self-corrects on next keypress.
 3. Investigate further — none needed; mechanism is clear and cheap to fix.
 
-**Decision: pending**
+**Decision: fix now (option 1) — not yet applied.** Add a `window` `blur`
+listener (registered in the same `useEffect`) that clears `keys.current` so
+held keys don't keep the camera drifting after alt-tab / focus loss. Part of
+the safe batch.
 
 ---
 
@@ -125,7 +139,11 @@ Options:
 3. Investigate further — test on a throttled/slow device to see if it
    actually races before investing in a fix.
 
-**Decision: pending**
+**Decision: skip for now (option 2).** Works today. The proper fix
+(ResizeObserver-driven signal, or moving terrain generation off the critical
+render path) is a real chunk of work, not a quick edit — split into its own
+task rather than rushing it into the safe batch. Revisit if the blank-canvas
+bug resurfaces.
 
 ---
 
@@ -146,7 +164,10 @@ Options:
 3. Investigate further — check how often this height value actually occurs
    given current noise parameters.
 
-**Decision: pending**
+**Decision: fix now (option 1) — not yet applied.** Align `water.ts:15` to
+`heightMap[i] <= SEA_LEVEL` so a column landing exactly at sea level gets
+water on top of its dirt (matches the "dirt below the waterline" look and the
+`> SEA_LEVEL` grass boundary in `generate.ts`). Part of the safe batch.
 
 ---
 
@@ -168,7 +189,11 @@ Options:
 3. Investigate further — none needed; the fix is small and removes the
    fragility outright.
 
-**Decision: pending**
+**Decision: fix now (option 1) — not yet applied.** Build the material-map
+keys in `createMaterials` via `materialKey(BlockType.Dirt, ...)` etc.,
+importing `BlockType` and `materialKey`, instead of hand-typed `'2:all'`
+strings — so a new `BlockType` can't silently render invisible. Part of the
+safe batch.
 
 ---
 
@@ -187,7 +212,10 @@ Options:
    project.
 3. Investigate further — none needed; low cost either way.
 
-**Decision: pending**
+**Decision: fix now (option 1) — not yet applied.** Replace both
+`getContext('2d')!` non-null assertions (`makeTexture`, `grassSideTexture`)
+with an explicit null check that throws a clear error. Part of the safe
+batch.
 
 ---
 
@@ -238,12 +266,25 @@ Options:
 3. Investigate further — read the API first without committing to a refactor
    decision yet.
 
-**Decision: pending**
+**Decision: skip for now (option 2).** No bug drives this — the raw
+listeners work. CLAUDE.md's "prefer library utilities" leans toward it, but a
+listener-to-`KeyboardControls` refactor is a deliberate change worth doing on
+its own, not squeezed into a bug-fix batch. Revisit intentionally.
 
 ---
 
 ## Recap
 
-All 8 items above are open — no fixes have been applied yet. Use this file as
-the reference point once the websearch/research pass is done, and fill in
-each "Decision: pending" line with the chosen option.
+Decisions recorded 2026-07-23 (no code applied yet — decisions only):
+
+- **Safe batch, fix now (option 1), not yet applied:** #3 (look up/down
+  freeze), #4 (alt-tab drift), #6 (sea-level `<=`), #7 (materialKey keys),
+  #8 (canvas null check).
+- **Deferred to own tasks:** #2 (UV rotation — needs the transpose fix +
+  screenshot, not the doc's original swap), #5 (resize hack — larger fix),
+  #10 (`KeyboardControls` refactor — deliberate, no bug driving it).
+- **Already resolved earlier:** #1 (pointer lock), #9 (drei geometry-from-
+  arrays claim).
+
+Next step when ready to code: apply the 5-item safe batch, run `typecheck`,
+then flip each "not yet applied" line to applied.
