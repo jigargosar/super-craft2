@@ -3,6 +3,21 @@ import { useEffect, useRef } from 'react'
 import * as THREE from 'three'
 import { useFlyMovement } from './FlyMovement'
 
+// Orbit rig: a separate high/far vantage with its own look-at target.
+const ORBIT_CAM = {
+    position: [32, 55, 90] as [number, number, number], // high, far, angled
+    target: [32, 10, 32] as [number, number, number], // OrbitControls look-at
+    fov: 55,
+    maxPolarAngle: Math.PI / 2.05, // stop just above the horizon
+}
+
+// Fly rig: ONE camera shared by first + third. Same position/orientation;
+// the modes differ only in fov.
+const FLY_CAM = {
+    position: [32, 25, 32] as [number, number, number],
+    fov: { first: 75, third: 65 },
+}
+
 export type CameraMode = 'orbit' | 'first' | 'third'
 
 interface CamerasProps {
@@ -44,10 +59,15 @@ export function Cameras({ mode }: CamerasProps) {
 
     return (
         <>
-            <PerspectiveCamera makeDefault={mode === 'orbit'} position={[32, 55, 90]} fov={55} />
-            {mode === 'orbit' && <OrbitControls target={[32, 10, 32]} maxPolarAngle={Math.PI / 2.05} />}
+            <PerspectiveCamera makeDefault={mode === 'orbit'} position={ORBIT_CAM.position} fov={ORBIT_CAM.fov} />
+            {mode === 'orbit' && <OrbitControls target={ORBIT_CAM.target} maxPolarAngle={ORBIT_CAM.maxPolarAngle} />}
 
-            <PerspectiveCamera ref={flyCam} makeDefault={flying} position={[32, 25, 32]} fov={mode === 'third' ? 65 : 75} />
+            <PerspectiveCamera
+                ref={flyCam}
+                makeDefault={flying}
+                position={FLY_CAM.position}
+                fov={mode === 'third' ? FLY_CAM.fov.third : FLY_CAM.fov.first}
+            />
             {flying && <PointerLockControls selector="canvas" />}
         </>
     )
