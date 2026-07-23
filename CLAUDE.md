@@ -42,10 +42,25 @@ When re-indexing (`scrape_docs`) after an embedding-model change, use these libr
 
 `src/terrain/mesh.ts` (greedy voxel mesher) and `src/terrain/water.ts` are pure data generation — no three.js import, just plain number arrays (positions/normals/uvs/indices). `src/components/Terrain.tsx` is what hand-builds raw `THREE.BufferGeometry`/`Float32BufferAttribute` from those arrays, rather than using a drei helper. This is intentional — no drei equivalent for building geometry from custom voxel-mesh output exists (confirmed via source search, see `docs/code-review-001.md` item 9) — not an area to "fix" toward more library abstraction.
 
+## Camera architecture
+
+`src/components/Cameras.tsx` drives 3 modes (orbit / first / third) with **2 camera objects**, both `PerspectiveCamera`:
+
+- **Orbit camera** — `OrbitControls` (drag around a target), high/far vantage, fov 55.
+- **Fly camera** — shared by **both** first- and third-person; `PointerLockControls` (mouse-look) + WASD fly (`FlyMovement`, position only — no player entity yet, Phase 2). First vs third differ **only in fov** (75 vs 65); same camera, same position/orientation.
+
+Deliberate decisions (don't "fix" without cause):
+
+- **Both cameras render unconditionally; only `makeDefault` toggles** with the mode. This keeps React from unmounting them, so each camera **preserves its position** across switches. Conditional mounting (`{cond && <camera/>}`) would recreate and reset the camera each switch. (`makeDefault` is just `set({ camera })` on mount + restore on cleanup — verified in drei source.)
+- **First/third share one camera, so the look-angle carries across the switch.** A `useEffect` levels pitch+roll (keeps yaw+position) on *entering first-person*, so a "looking up" angle left in third-person doesn't persist (disorienting). Applied this session; verified applied same-frame as the switch (0 ms), mouse-look stays free afterward. Adjacent to code-review item #1 (pointer lock) but a separate change.
+- Fresh first-person is level (identity rotation → faces −Z); the "lots of sky" look is just the camera sitting at y=25, above most terrain — not a tilt.
+
+Pending (discussed, not done): consolidate per-mode values (position/fov/target) into one config block with inline comments; the discussed drop of orbit's `maxPolarAngle` limit. Design settled as "keep 2 cameras (orbit + shared fly)" — like real games, first/third share position, only orbit is a separate spot.
+
 ## Repo layout notes
 
 - `docs/reference/lib-src/` holds full vendored clones of drei/fiber/three/three-stdlib. Their `docs/` subfolders are fair game to read for reference (e.g., API questions). But it's not part of this app: don't edit it, don't include it in codebase-wide searches/reviews by default, and don't be surprised by its size (~950MB, three.js clone alone, with a nested `.git`). It's gitignored and excluded from Vite's dev-server watch (`vite.config.ts`).
-- `docs/code-review-001.md` contains open findings with a "Decision: pending" status per item — check before assuming an issue is unaddressed or already fixed.
+- `docs/code-review-001.md` — 10 review findings; where the current work started. Decisions recorded (commit `d15cc1b`): #1 (pointer lock) and #9 (drei geometry claim) resolved; items #3/#4/#6/#7/#8 have a "fix now" decision but the code is **not yet written**; #2/#5/#10 deferred to their own tasks. Check this file before assuming an item is unaddressed or already fixed.
 
 ## Git
 
