@@ -29,17 +29,15 @@ export function Cameras({ mode }: CamerasProps) {
         }
     }, [flying])
 
-    // First and third person share ONE camera (the fly camera below); switching
-    // between them changes only fov, so the look-angle carries over. A pitch left
-    // "looking up" in third person would therefore persist into first person,
-    // which is disorienting. On entering first person, level the pitch (and roll)
-    // while keeping yaw + position. Mouse-look stays free during play.
+    // First and third share one camera (only fov differs), so third-person's
+    // look-angle carries into first-person. Level it on entry so you don't start
+    // looking up. 'YXZ' Euler → x=pitch, y=yaw, z=roll.
     useEffect(() => {
         if (mode === 'first' && flyCam.current) {
-            const e = new THREE.Euler(0, 0, 0, 'YXZ') // same order PointerLockControls uses
+            const e = new THREE.Euler(0, 0, 0, 'YXZ')
             e.setFromQuaternion(flyCam.current.quaternion)
-            e.x = 0 // pitch → horizon
-            e.z = 0 // roll → none
+            e.x = 0 // zero pitch (keep yaw)
+            e.z = 0 // zero roll
             flyCam.current.quaternion.setFromEuler(e)
         }
     }, [mode])
