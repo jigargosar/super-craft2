@@ -87,3 +87,20 @@ Discussed and deliberately not done. Don't re-open these as if they were never c
 ## IMP NOTE
 
 C:/Users/jigar/projects/cached-library-source-code now has content of lib-src
+
+## Raised, not resolved (2026-07-25)
+
+Came up in discussion and was never decided. Kept rather than dropped. Not agreed, not scheduled, not ordered by priority.
+
+1. **`surfaceHeight` is blind to water.** Below `SEA_LEVEL` it returns the lake floor, so surface-follow puts the camera *under* a water plane you can see. Roughly a one-line fix — the floor becomes the higher of terrain top and water surface. Same root as the unowned `0.4` in `Terrain.tsx`: nothing currently owns "where the water actually is".
+2. **`surfaceHeight` is blind to trees — but that is not a heightMap bug.** `heightMap` is written before `plantTree`, so the query returns ground under a trunk. A surface-follow floor can only push you *up*; it can never stop lateral movement, so it could not keep you out of a trunk anyway, and standing on leaves would be wrong too. Needs horizontal collision, which doesn't exist yet.
+3. **Nothing is disposed, and the facade refactor makes it worse.** Once `Terrain`'s memo depends on `[chunk]`, a reseed rebuilds textures and materials and leaks the old ones. Fix is splitting that memo — textures on `[]`, geometry on `[chunk]`.
+4. **The material-key leak has a proposed fix that isn't recorded above.** Build one material per key the mesher actually emitted, instead of enumerating `BlockType` in `textures.ts`. Kills the leak without adding an import, and shrinks the facade's public surface to four symbols.
+5. **Decided NOT to unify `water.ts`'s and `mesh.ts`'s greedy loops** — a generic mask-merger costs more than the duplication. ("`_mesh.ts` absorbs `water.ts`" above means one file, not one algorithm.)
+6. **`WaterMesh` and `MeshGroup` are the same type minus normals**, and `Terrain.tsx` builds geometry twice — a helper for blocks, hand-rolled for water. Give water normals and it's one type, one builder.
+7. **`App.tsx` keeps `MODES` and `MODE_KEYS`** — two tables listing the same three modes.
+8. **`textures.ts` repeats its canvas + NearestFilter + wrap + colorSpace block twice**; one `finish(canvas)` helper covers both.
+9. **Textures use `Math.random`** while terrain went to the trouble of a seeded PRNG. Matters the day you want a reproducible screenshot.
+10. **`types.ts` is misnamed** — it holds constants, an enum and two functions, i.e. vocabulary, not types. `_blocks.ts` would stop the name lying. (The plan above says `_types.ts`.)
+
+Withdrawn deliberately: the per-frame `Vector3` allocation in `FlyMovement` — runtime-cost arguments aren't used in this repo.
