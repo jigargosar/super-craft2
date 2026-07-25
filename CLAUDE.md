@@ -60,8 +60,18 @@ Pending (discussed, not done): consolidate per-mode values (position/fov/target)
 ## Repo layout notes
 
 - `docs/reference/lib-src/` holds full vendored clones of drei/fiber/three/three-stdlib. Their `docs/` subfolders are fair game to read for reference (e.g., API questions). But it's not part of this app: don't edit it, don't include it in codebase-wide searches/reviews by default, and don't be surprised by its size (~950MB, three.js clone alone, with a nested `.git`). It's gitignored and excluded from Vite's dev-server watch (`vite.config.ts`).
-- `docs/code-review-001.md` — 10 review findings; where the current work started. Decisions recorded (commit `d15cc1b`): #1 (pointer lock) and #9 (drei geometry claim) resolved; items #3/#4/#6/#7/#8 have a "fix now" decision but the code is **not yet written**; #2/#5/#10 deferred to their own tasks. Check this file before assuming an item is unaddressed or already fixed.
+- `docs/hazardous-taboo-stay-away-code-review-001.md` — the filename is the instruction. Do not open, reorganize, or ask about it; verify against the code instead.
+
+## Pending
+
+Discussed and deliberately not done. Don't re-open these as if they were never considered.
+
+- **ESLint — deferred; revisit after the next feature lands, and "maybe not" is a valid outcome.** Came up while discussing two conventions: a grep-able `// SHORTCUT(name): what / why / when it stops being okay` comment tag so deliberate compromises stay countable, and a `_`-prefixed private-module convention (`terrain/_mesh.ts`) so imports go through one facade file. Both are signs, not locks — the same class of thing, and neither is enforceable. A grep-able tag is a fine middle ground, but if enforcement is actually wanted, ESLint (`no-restricted-imports` for the underscore rule) is the honest answer rather than stacking a second unenforced convention. Do not set up ESLint before a feature lands.
 
 ## Git
 
 - This repo has no remote configured — skip `git push` (and `--follow-tags`) commands; commit-only is the norm here.
+
+## IMP NOTE
+
+C:/Users/jigar/projects/cached-library-source-code now has content of lib-src
