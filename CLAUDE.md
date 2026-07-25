@@ -40,7 +40,17 @@ When re-indexing (`scrape_docs`) after an embedding-model change, use these libr
 
 ## Terrain architecture
 
-`src/terrain/mesh.ts` (greedy voxel mesher) and `src/terrain/water.ts` are pure data generation — no three.js import, just plain number arrays (positions/normals/uvs/indices). `src/components/Terrain.tsx` is what hand-builds raw `THREE.BufferGeometry`/`Float32BufferAttribute` from those arrays, rather than using a drei helper. This is intentional — no drei equivalent for building geometry from custom voxel-mesh output exists (confirmed via source search, see `docs/code-review-001.md` item 9) — not an area to "fix" toward more library abstraction.
+`src/terrain/mesh.ts` (greedy voxel mesher) and `src/terrain/water.ts` are pure data generation — no three.js import, just plain number arrays (positions/normals/uvs/indices). `src/components/Terrain.tsx` is what hand-builds raw `THREE.BufferGeometry`/`Float32BufferAttribute` from those arrays, rather than using a drei helper. This is intentional — no drei equivalent for building geometry from custom voxel-mesh output exists (confirmed via source search) — not an area to "fix" toward more library abstraction.
+
+**Pending (agreed, not built) — stale once `src/terrain/world.ts` exists:**
+
+- **One door.** `terrain/world.ts` is the facade and the only file without a `_` prefix; internals become `_types.ts`, `_generate.ts` (absorbs `alea.ts`), `_mesh.ts` (absorbs `water.ts`). Outside code imports `./terrain/world` and nothing else. The `_` is a sign, not a lock — see Pending/ESLint.
+- **The facade owns** `buildTerrain(seed) -> { chunk, meshes, waterMesh, waterSurfaceY }` — the composition `Terrain.tsx` does by hand today across three imports — plus `surfaceHeight(chunk, x, z)` and the forwarded types callers need.
+- **`chunk.ts` is deleted.** `cached` and `getChunk()` go; `surfaceHeight` becomes pure and sits beside `getBlock`. React owns the result and passes it down — `Cameras` gets one pass-through prop it doesn't use itself.
+- **Rejected, with triggers.** No closure / data hiding: useless in TS, and a closure is itself hidden state — revisit only if raw-array access causes a real bug more than once. No `World` type: its only job was hiding. Types stay with their producers (`MeshGroup` in `_mesh.ts`); the facade forwards them, it doesn't relocate them.
+- **Also agreed:** `textures/textures.ts` merges into `Terrain.tsx`, `FlyMovement.tsx` into `Cameras.tsx` (it has no JSX and `Cameras` is its only caller). 12 files → 6.
+- **Known, unfixed.** `textures.ts` hardcodes material keys (`'2:all'`) that mirror `BlockType`'s numbers, which the mesher's `materialKey` builds independently — renumber the enum and those blocks silently vanish, because `Terrain.tsx` does `if (!material) continue`. Separately, the bare `0.4` in `Terrain.tsx` silently owns the real water surface height and belongs in the water mesher.
+- **Open — stale if still unanswered when the facade is written.** Off-map sentinel: `surfaceHeight` returns `0`, indistinguishable from real ground at y=0 — keep it or return `null`. Which React primitive holds the result: module const, `useState` lazy init, or `useMemo`. Whether merging `textures.ts` into `Terrain.tsx` (~200 lines) is worth it.
 
 ## Camera architecture
 
@@ -56,6 +66,8 @@ Deliberate decisions (don't "fix" without cause):
 - Fresh first-person is level (identity rotation → faces −Z); the "lots of sky" look is just the camera sitting at y=25, above most terrain — not a tilt.
 
 Pending (discussed, not done): consolidate per-mode values (position/fov/target) into one config block with inline comments; the discussed drop of orbit's `maxPolarAngle` limit. Design settled as "keep 2 cameras (orbit + shared fly)" — like real games, first/third share position, only orbit is a separate spot.
+
+Frame timing (agreed, not built) — stale once anything besides the camera moves: clamp `delta` at the top of the one `useFrame` (`MathUtils.clamp(delta, 0, 0.1)`) — R3F passes `clock.getDelta()` straight through unclamped, so returning to a backgrounded tab teleports the camera. Use `MathUtils.damp` for the surface-follow rise (it's the dt-invariant form) but **keep `MIN_RISE`** — `damp` is asymptotic and crawls near the top, which is exactly what `MIN_RISE` exists to prevent. No fixed-timestep loop yet: the camera is the only moving thing and belongs *outside* such a loop anyway, so the loop would have an empty body. That's the reason — not a phase argument.
 
 ## Repo layout notes
 
