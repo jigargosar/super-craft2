@@ -1,6 +1,6 @@
 import { useMemo } from 'react'
 import * as THREE from 'three'
-import { generateChunk } from '../terrain/generate'
+import { getChunk } from '../terrain/chunk'
 import { meshChunk } from '../terrain/mesh'
 import { meshWater } from '../terrain/water'
 import { createBlockTextures, createMaterials } from '../textures/textures'
@@ -16,7 +16,7 @@ function buildGeometry(group: { positions: number[]; normals: number[]; uvs: num
 
 export function Terrain() {
     const { meshes, waterGeometry } = useMemo(() => {
-        const chunk = generateChunk()
+        const chunk = getChunk()
         const groups = meshChunk(chunk)
         const textures = createBlockTextures()
         const materials = createMaterials(textures)

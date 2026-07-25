@@ -9,6 +9,7 @@ const ORBIT_CAM = {
     target: [32, 10, 32] as [number, number, number], // OrbitControls look-at
     fov: 55,
     maxPolarAngle: Math.PI / 2.05, // stop just above the horizon
+    zoomSpeed: 0.5, // tame the wheel dolly (default 1 was too fast)
 }
 
 // Fly rig: ONE camera shared by first + third. Same position/orientation;
@@ -60,7 +61,14 @@ export function Cameras({ mode }: CamerasProps) {
     return (
         <>
             <PerspectiveCamera makeDefault={mode === 'orbit'} position={ORBIT_CAM.position} fov={ORBIT_CAM.fov} />
-            {mode === 'orbit' && <OrbitControls target={ORBIT_CAM.target} maxPolarAngle={ORBIT_CAM.maxPolarAngle} />}
+            {mode === 'orbit' && (
+                <OrbitControls
+                    target={ORBIT_CAM.target}
+                    maxPolarAngle={ORBIT_CAM.maxPolarAngle}
+                    zoomSpeed={ORBIT_CAM.zoomSpeed}
+                    enableDamping={false}
+                />
+            )}
 
             <PerspectiveCamera
                 ref={flyCam}

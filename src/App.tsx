@@ -10,6 +10,13 @@ const MODES: { id: CameraMode; label: string }[] = [
     { id: 'third', label: 'Third-person' },
 ]
 
+// Number-key shortcuts for the camera modes: 1 god (orbit), 2 third, 3 first.
+const MODE_KEYS: Record<string, CameraMode> = {
+    Digit1: 'orbit',
+    Digit2: 'third',
+    Digit3: 'first',
+}
+
 export function App() {
     const [mode, setMode] = useState<CameraMode>('orbit')
 
@@ -18,6 +25,16 @@ export function App() {
     useEffect(() => {
         const id = window.setTimeout(() => window.dispatchEvent(new Event('resize')), 50)
         return () => window.clearTimeout(id)
+    }, [])
+
+    // Number-key shortcuts (1/2/3) to switch camera modes.
+    useEffect(() => {
+        const onKeyDown = (e: KeyboardEvent) => {
+            const next = MODE_KEYS[e.code]
+            if (next) setMode(next)
+        }
+        window.addEventListener('keydown', onKeyDown)
+        return () => window.removeEventListener('keydown', onKeyDown)
     }, [])
 
     return (

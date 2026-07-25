@@ -1,0 +1,23 @@
+import { generateChunk } from './generate'
+import { CHUNK_DEPTH, CHUNK_WIDTH, type ChunkData } from './types'
+
+// One shared chunk for the whole app. generateChunk() is deterministic
+// (fixed seed), so Terrain (rendering) and the camera (surface-follow)
+// read the exact same terrain instead of each generating their own copy.
+let cached: ChunkData | null = null
+
+export function getChunk(): ChunkData {
+    if (!cached) cached = generateChunk()
+    return cached
+}
+
+// World-space top face of the column under (x, z). heightMap stores the y
+// index of the topmost solid block; a block spans [y, y+1], so the surface
+// you stand on is at y + 1. Outside the chunk there's no ground -> 0.
+export function surfaceHeight(x: number, z: number): number {
+    const chunk = getChunk()
+    const ix = Math.floor(x)
+    const iz = Math.floor(z)
+    if (ix < 0 || ix >= CHUNK_WIDTH || iz < 0 || iz >= CHUNK_DEPTH) return 0
+    return chunk.heightMap[ix + iz * CHUNK_WIDTH] + 1
+}
