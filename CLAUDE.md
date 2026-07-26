@@ -52,6 +52,55 @@ When re-indexing (`scrape_docs`) after an embedding-model change, use these libr
 - **Known, unfixed.** `textures.ts` hardcodes material keys (`'2:all'`) that mirror `BlockType`'s numbers, which the mesher's `materialKey` builds independently — renumber the enum and those blocks silently vanish, because `Terrain.tsx` does `if (!material) continue`. Separately, the bare `0.4` in `Terrain.tsx` silently owns the real water surface height and belongs in the water mesher.
 - **Open — stale if still unanswered when the facade is written.** Off-map sentinel: `surfaceHeight` returns `0`, indistinguishable from real ground at y=0 — keep it or return `null`. Which React primitive holds the result: module const, `useState` lazy init, or `useMemo`. Whether merging `textures.ts` into `Terrain.tsx` (~200 lines) is worth it.
 
+## Block editing
+
+**Untested.** Written and typechecked, never played. The click handlers have
+never fired even once — pointer lock won't engage under browser automation, so
+verification stopped at "the raycast finds the right block and the outline
+draws". Treat every behaviour described below as intended, not observed. The
+checklist is at the top of `docs/scratchpad.md`.
+
+`src/terrain/edit.ts` is pure data like the meshers — `raycastBlock` marches a
+ray in small steps and returns both the solid block hit and the empty cell just
+before it (the place target, expressed as a cell rather than a face normal).
+`setBlock` writes the block **and** recomputes that column's `heightMap`, which
+is not optional: `surfaceHeight` reads `heightMap`, so skipping it leaves you
+standing on air after digging out the ground.
+
+`src/components/BlockEditing.tsx` is the React side — per-frame raycast, the
+outline box, and the mouse handlers. It only acts while the pointer is locked,
+so the click that enters mouse-look doesn't also dig a hole. It knows nothing
+about re-meshing: it calls `onEdit`, `App` bumps a counter, `Terrain` re-meshes.
+
+`Terrain`'s memo is deliberately split — textures and materials on `[]`,
+geometry on `[version]` — because rebuilding textures per edit leaks a set of
+GPU textures every time you dig. Old geometry is disposed on replacement.
+
+## Day/night
+
+**Partly verified.** Day, dusk tint and night confirmed by screenshot. Nobody
+has watched a full cycle in a focused tab, and the night ambient level hasn't
+been judged by eye in first-person.
+
+`src/components/DayNight.tsx` owns sun position, light intensity and colour,
+sky background and fog colour. `App.tsx` has no lights of its own. `DAY_LENGTH`
+is currently 60 seconds — a testing value, raise it for play.
+
+**Don't retry drei's `<Sky>` without reading this.** It rendered flat white,
+from two causes stacked: the dome sits far past the fog's far plane so fog
+painted it solid, and three's physical sky shader needs `toneMappingExposure`
+well below 1 or ACES clips its output to white. Replaced with a lerped
+`scene.background` colour — cheaper, art-directable, and no exposure fight. If
+a real sky shader is wanted later, start at the exposure.
+
+Agreed direction for lighting, not built: Minecraft's model — a per-block light
+level flood-filled on the CPU, but stored in a **3D texture** sampled in the
+shader rather than baked into vertex colours. Vertex baking welds lighting to
+the mesh, which would force a re-mesh per edit, fragment the greedy mesher's
+merges, and make flicker impossible. Deferred deliberately: for a prototype
+with small lit areas, a handful of ordinary point lights is enough, and the
+texture approach is a day of work to find out whether it's needed.
+
 ## Camera architecture
 
 `src/components/Cameras.tsx` drives 3 modes (orbit / first / third) with **2 camera objects**, both `PerspectiveCamera`:
@@ -88,13 +137,31 @@ Discussed and deliberately not done. Don't re-open these as if they were never c
 
 C:/Users/jigar/projects/cached-library-source-code now has content of lib-src
 
+## Walk mode fixes (2026-07-26) — all untested
+
+Five commits, `385e4c0` through `663ece3` plus `dab99e2` and `a0419c1`. Each
+typechecks; none has been walked. Listed per commit in the checklist at the top
+of `docs/scratchpad.md`.
+
+- Landing only happens while falling, so an uphill jump isn't cancelled on its
+  first frame.
+- Step height is measured from the column you stand on, not the lagging eye
+  height, so consecutive stairs don't stutter.
+- Drops of one block or less keep you grounded and follow the ground down,
+  instead of leaving you gliding above every slope.
+- Movement resolves one axis at a time, so an angled wall slides you along it.
+- The chunk edge is a wall; but a walker already outside it can still move.
+
+Still true and deliberate: jumping into a two-block wall gets you on top of it,
+and the landing snap pulls you up. Not filed as a bug.
+
 ## Raised, not resolved (2026-07-25)
 
 Came up in discussion and was never decided. Kept rather than dropped. Not agreed, not scheduled, not ordered by priority.
 
-1. **`surfaceHeight` is blind to water.** Below `SEA_LEVEL` it returns the lake floor, so surface-follow puts the camera *under* a water plane you can see. Roughly a one-line fix — the floor becomes the higher of terrain top and water surface. Same root as the unowned `0.4` in `Terrain.tsx`: nothing currently owns "where the water actually is".
+1. ~~**`surfaceHeight` is blind to water.**~~ Fixed in `f0e7d96` — it now floors at `SEA_LEVEL`, and the unowned `0.4` in `Terrain.tsx` is gone; water quads sit on the top face of block `SEA_LEVEL - 1`.
 2. **`surfaceHeight` is blind to trees — but that is not a heightMap bug.** `heightMap` is written before `plantTree`, so the query returns ground under a trunk. A surface-follow floor can only push you *up*; it can never stop lateral movement, so it could not keep you out of a trunk anyway, and standing on leaves would be wrong too. Needs horizontal collision, which doesn't exist yet.
-3. **Nothing is disposed, and the facade refactor makes it worse.** Once `Terrain`'s memo depends on `[chunk]`, a reseed rebuilds textures and materials and leaks the old ones. Fix is splitting that memo — textures on `[]`, geometry on `[chunk]`.
+3. ~~**Nothing is disposed.**~~ Fixed in `5cb04fd` — the memo is split (textures on `[]`, geometry on `[version]`) and old geometry is disposed. Block editing forced the issue: it re-meshes on every dig.
 4. **The material-key leak has a proposed fix that isn't recorded above.** Build one material per key the mesher actually emitted, instead of enumerating `BlockType` in `textures.ts`. Kills the leak without adding an import, and shrinks the facade's public surface to four symbols.
 5. **Decided NOT to unify `water.ts`'s and `mesh.ts`'s greedy loops** — a generic mask-merger costs more than the duplication. ("`_mesh.ts` absorbs `water.ts`" above means one file, not one algorithm.)
 6. **`WaterMesh` and `MeshGroup` are the same type minus normals**, and `Terrain.tsx` builds geometry twice — a helper for blocks, hand-rolled for water. Give water normals and it's one type, one builder.

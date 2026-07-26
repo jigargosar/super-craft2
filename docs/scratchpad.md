@@ -1,5 +1,52 @@
 # Scratchpad
 
+## Manual tests to run (nothing below has been played, only typechecked)
+
+Everything here is committed as of `c3be50a`. None of it has been exercised by
+a human. Run first-person (`3`) and click the scene to lock the mouse.
+
+**Block editing** — never run at all; pointer lock won't engage under browser
+automation, so the click handlers have literally never fired.
+
+1. Left-click a block you're aiming at — it disappears.
+2. Right-click — a stone block appears on the face you're looking at.
+3. Break the block you're standing on — you should fall one block, not stand
+   on air. This is the `heightMap` update; if it's wrong, this is where.
+4. The black outline follows whatever you aim at, and vanishes when you aim at
+   sky.
+5. Break and place twenty times, watch memory. If it climbs steadily, the
+   texture/geometry disposal in `Terrain.tsx` isn't working.
+6. Place a block against the chunk edge and against the water surface.
+
+**Walk fixes** — each corresponds to one commit.
+
+7. Jump while walking uphill. Before the fix this did nothing; you should now
+   get a real jump. (`dab99e2`)
+8. Walk up consecutive one-block steps. Should be smooth, not move-stall-move.
+   (`385e4c0`)
+9. Run down a steep slope. You should stay on the ground, not glide a couple
+   of blocks above it. (`fbbe57c`)
+10. Walk into a wall at an angle. You should slide along it, not stop dead.
+    (`663ece3`)
+11. Walk at the map edge. You should be stopped. (`a0419c1`)
+12. Fly out past the edge in third-person, switch to first — you should still
+    be able to move around out there, just not climb back in. (`805bb43`)
+
+**Day/night**
+
+13. Watch a full cycle. `DAY_LENGTH` is 60s while testing.
+14. Check the horizon at dusk — sky and fog share a colour, so the terrain
+    edge should dissolve rather than end in a line.
+15. Night is deliberately very dark (ambient 0.07). Decide whether that's
+    right before candles exist to light it.
+
+**Known gaps, not bugs to file**
+
+- Two-block walls are still climbable by jumping into them, and the landing
+  snap pulls you up onto them. Deliberate for now.
+- Nothing is saved. Every reload rebuilds the world from the seed and drops
+  your edits.
+
 ## Walk mode: you can walk off the chunk and never walk back (2026-07-26)
 
 Found reviewing the walking commit (`ba7dfba`) plus the working-tree changes.
