@@ -135,6 +135,43 @@ call carries no reason (not a no, not a yes, not permission for something
 adjacent); never state a conclusion about the user as fact. Draft written, not
 yet added — pending the rule-1 phrasing problem above.
 
+## Session log — uncommitted work (2026-07-26 night)
+
+Committed already: five walk fixes (`385e4c0` through `663ece3`). Everything
+below is **uncommitted**, sitting in the working tree, typechecking clean.
+
+**Break and place blocks.** New `src/terrain/edit.ts` (pure: `raycastBlock`,
+`setBlock`, keeps `heightMap` in step) and `src/components/BlockEditing.tsx`
+(aim, outline, mouse handlers). `App.tsx` holds an `edits` counter; `Terrain`
+re-meshes when it changes. Left-click breaks, right-click places stone, first
+person only, pointer lock required.
+
+Verified: renders, raycast finds the aimed block, outline draws. **Not
+verified:** the actual break and place clicks — pointer lock won't engage under
+browser automation, so that path has never run.
+
+**Terrain memo split.** `Terrain.tsx` now keeps textures/materials on their own
+`useMemo([])` and geometry on `[version]`, and disposes old geometry. Without
+this, every block edit would leak a full set of GPU textures. This closes item
+3 in CLAUDE.md's "Raised, not resolved".
+
+**Day/night cycle.** New `src/components/DayNight.tsx`. Owns sun position,
+light intensity and colour, sky background and fog colour. `App.tsx` no longer
+has any lights. Verified day, dusk tint and night by screenshot.
+
+`DAY_LENGTH` is **60 seconds** — deliberately short for testing, raise it for
+actual play.
+
+**Dead end worth recording:** drei's `<Sky>` (three's physical sky shader)
+rendered as flat white. Two causes stacked — the dome sits past the fog far
+plane so fog painted it, and the shader's output needs a tone-mapping exposure
+well below 1 or ACES clips it to white. Replaced with a plain lerped
+`scene.background` colour, which costs nothing and is art-directable. If a real
+sky shader is wanted later, start from `toneMappingExposure`.
+
+**Backup:** `backup/2026-07-26-2304/` holds a copy of `src/` from before this
+work. Untracked.
+
 ## Reviewed and clean
 
 The water / sea-level change (`water.ts` predicate, `Terrain.tsx` dropping the
