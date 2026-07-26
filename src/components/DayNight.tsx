@@ -12,7 +12,10 @@ const DAY_LENGTH = 60
 const SUN_TILT = 0.4
 
 const DAY_AMBIENT = 0.55
-const NIGHT_AMBIENT = 0.07
+// Deliberately brighter than a real night: there are no light sources yet, so
+// a realistic 0.07 leaves you unable to see anything at all. Drop it back once
+// placeable lights exist.
+const NIGHT_AMBIENT = 0.25
 const SUN_INTENSITY = 1.4
 
 // Sky and fog share a colour so the horizon dissolves instead of ending in a

@@ -7,16 +7,16 @@ import { Terrain } from './components/Terrain'
 import { CHUNK_DEPTH, CHUNK_WIDTH } from './terrain/types'
 
 const MODES: { id: CameraMode; label: string }[] = [
-    { id: 'orbit', label: 'Orbit / Top-down' },
     { id: 'first', label: 'First-person' },
     { id: 'third', label: 'Third-person' },
+    { id: 'orbit', label: 'Orbit / Top-down' },
 ]
 
-// Number-key shortcuts for the camera modes: 1 god (orbit), 2 third, 3 first.
+// Number-key shortcuts for the camera modes: 1 first, 2 third, 3 orbit.
 const MODE_KEYS: Record<string, CameraMode> = {
-    Digit1: 'orbit',
+    Digit1: 'first',
     Digit2: 'third',
-    Digit3: 'first',
+    Digit3: 'orbit',
 }
 
 export function App() {
