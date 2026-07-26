@@ -121,7 +121,13 @@ export function useFlyMovement(active: boolean, walk: boolean) {
 
         if (move.lengthSq() > 0) {
             move.normalize().multiplyScalar(MOVE_SPEED * delta)
-            const feet = camera.position.y - EYE_HEIGHT
+            // Standing on a column, your feet are its top face — not your
+            // current eye height, which lags behind while the step-up lift is
+            // still playing out. Measuring the lagging value made consecutive
+            // stairs read as too tall and refused every other step.
+            const feet = grounded.current
+                ? surfaceHeight(camera.position.x, camera.position.z)
+                : camera.position.y - EYE_HEIGHT
             if (!walk || canStepTo(camera.position.x + move.x, camera.position.z + move.z, feet)) {
                 camera.position.add(move)
             }
