@@ -6,9 +6,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 - At the start of every new session in this project, invoke the discuss-only skill.
 - Then read **"Start here next session"** at the top of `docs/scratchpad.md`.
-  It holds the current work queue and what's waiting on Jigar. As of
-  2026-07-26 that is: block editing and day/night are written but untested, and
-  the next step is him playing the checklist, not new code.
+  It holds the current work queue, what's waiting on Jigar, and the
+  verification status of everything recently built.
 
 ## Stack
 
@@ -20,7 +19,7 @@ React 19, TypeScript 7, Vite 8, Tailwind 4 (via `@tailwindcss/vite`), pnpm. `@re
 
 ## Tooling gaps
 
-- No ESLint config and no test framework are set up in this repo.
+- No test framework is set up in this repo. ESLint: see Pending.
 - `.prettierrc` exists (tabWidth 4, singleQuote, no semi, trailingComma all, printWidth 120) but there's no `format`/`format:check` script wiring it up — apply it manually or via editor integration.
 - `tsconfig.json` enables `noUnusedLocals`, `noUnusedParameters`, and `noFallthroughCasesInSwitch` on top of `strict` — `typecheck` failures for unused vars/params are this, not a bug.
 
@@ -58,11 +57,8 @@ When re-indexing (`scrape_docs`) after an embedding-model change, use these libr
 
 ## Block editing
 
-**Untested.** Written and typechecked, never played. The click handlers have
-never fired even once — pointer lock won't engage under browser automation, so
-verification stopped at "the raycast finds the right block and the outline
-draws". Treat every behaviour described below as intended, not observed. The
-checklist is at the top of `docs/scratchpad.md`.
+**Verification status and the manual checklist: `docs/scratchpad.md`.** Nothing
+in this section has been observed running.
 
 `src/terrain/edit.ts` is pure data like the meshers — `raycastBlock` marches a
 ray in small steps and returns both the solid block hit and the empty cell just
@@ -82,9 +78,7 @@ GPU textures every time you dig. Old geometry is disposed on replacement.
 
 ## Day/night
 
-**Partly verified.** Day, dusk tint and night confirmed by screenshot. Nobody
-has watched a full cycle in a focused tab, and the night ambient level hasn't
-been judged by eye in first-person.
+**Verification status and the manual checklist: `docs/scratchpad.md`.**
 
 `src/components/DayNight.tsx` owns sun position, light intensity and colour,
 sky background and fog colour. `App.tsx` has no lights of its own. `DAY_LENGTH`
@@ -131,7 +125,7 @@ Frame timing (agreed, not built) — stale once anything besides the camera move
 
 Discussed and deliberately not done. Don't re-open these as if they were never considered.
 
-- **ESLint — deferred; revisit after the next feature lands, and "maybe not" is a valid outcome.** Came up while discussing two conventions: a grep-able `// SHORTCUT(name): what / why / when it stops being okay` comment tag so deliberate compromises stay countable, and a `_`-prefixed private-module convention (`terrain/_mesh.ts`) so imports go through one facade file. Both are signs, not locks — the same class of thing, and neither is enforceable. A grep-able tag is a fine middle ground, but if enforcement is actually wanted, ESLint (`no-restricted-imports` for the underscore rule) is the honest answer rather than stacking a second unenforced convention. Do not set up ESLint before a feature lands.
+- **ESLint — won't do for now.** Revisit only if the unenforced conventions cause a real problem; "still no" stays a valid answer. It came up around two of them: a grep-able `// SHORTCUT(name): what / why / when it stops being okay` comment tag so deliberate compromises stay countable, and a `_`-prefixed private-module convention (`terrain/_mesh.ts`) so imports go through one facade file. Both are signs, not locks. If enforcement is ever actually wanted, `no-restricted-imports` is the honest answer rather than stacking a second unenforced convention.
 
 ## Git
 
@@ -141,23 +135,12 @@ Discussed and deliberately not done. Don't re-open these as if they were never c
 
 C:/Users/jigar/projects/cached-library-source-code now has content of lib-src
 
-## Walk mode fixes (2026-07-26) — all untested
+## Walk mode
 
-Five commits, `385e4c0` through `663ece3` plus `dab99e2` and `a0419c1`. Each
-typechecks; none has been walked. Listed per commit in the checklist at the top
-of `docs/scratchpad.md`.
+Deliberate, not a bug: jumping into a two-block wall gets you on top of it, and
+the landing snap pulls you up.
 
-- Landing only happens while falling, so an uphill jump isn't cancelled on its
-  first frame.
-- Step height is measured from the column you stand on, not the lagging eye
-  height, so consecutive stairs don't stutter.
-- Drops of one block or less keep you grounded and follow the ground down,
-  instead of leaving you gliding above every slope.
-- Movement resolves one axis at a time, so an angled wall slides you along it.
-- The chunk edge is a wall; but a walker already outside it can still move.
-
-Still true and deliberate: jumping into a two-block wall gets you on top of it,
-and the landing snap pulls you up. Not filed as a bug.
+Per-commit change list and verification status: `docs/scratchpad.md`.
 
 ## Raised, not resolved (2026-07-25)
 

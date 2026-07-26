@@ -13,6 +13,31 @@
 A new session should read `CLAUDE.md`, then stop and ask what the checklist
 turned up. Nothing built on 2026-07-26 has been verified by a human.
 
+## Verification status (moved from CLAUDE.md, 2026-07-27)
+
+**Block editing — untested.** Written and typechecked, never played. The click
+handlers have never fired even once — pointer lock won't engage under browser
+automation, so verification stopped at "the raycast finds the right block and
+the outline draws". Treat every behaviour in CLAUDE.md's Block editing section
+as intended, not observed.
+
+**Day/night — partly verified.** Day, dusk tint and night confirmed by
+screenshot. Nobody has watched a full cycle in a focused tab, and the night
+ambient level hasn't been judged by eye in first-person.
+
+**Walk mode fixes (2026-07-26) — all untested.** Five commits, `385e4c0`
+through `663ece3` plus `dab99e2` and `a0419c1`. Each typechecks; none has been
+walked. Listed per commit in the checklist below.
+
+- Landing only happens while falling, so an uphill jump isn't cancelled on its
+  first frame.
+- Step height is measured from the column you stand on, not the lagging eye
+  height, so consecutive stairs don't stutter.
+- Drops of one block or less keep you grounded and follow the ground down,
+  instead of leaving you gliding above every slope.
+- Movement resolves one axis at a time, so an angled wall slides you along it.
+- The chunk edge is a wall; but a walker already outside it can still move.
+
 ## Manual tests to run (nothing below has been played, only typechecked)
 
 Everything here is committed as of `c3be50a`. None of it has been exercised by
