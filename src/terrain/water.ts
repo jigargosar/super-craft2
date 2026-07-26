@@ -1,6 +1,8 @@
 // Water is rendered as a flat translucent surface at sea level, not as full
 // voxel blocks — simpler than meshing water blocks, and reasonable for a
 // first pass since only shallow lakes/pools are expected in Phase 1 terrain.
+// It is block-aligned though: the surface is the top face of block
+// SEA_LEVEL - 1, the same size and position any other block there would have.
 import { CHUNK_DEPTH, CHUNK_WIDTH, SEA_LEVEL, type ChunkData } from './types'
 
 export interface WaterMesh {
@@ -10,9 +12,13 @@ export interface WaterMesh {
 }
 
 export function meshWater(chunk: ChunkData): WaterMesh {
+    // A column gets water only if block SEA_LEVEL - 1 is free, i.e. its ground
+    // top (heightMap + 1) is below SEA_LEVEL. A column topping out exactly at
+    // SEA_LEVEL is shore — covering it would put the water quad and the
+    // block's top face on the same plane.
     const underwater = new Uint8Array(CHUNK_WIDTH * CHUNK_DEPTH)
     for (let i = 0; i < underwater.length; i++) {
-        underwater[i] = chunk.heightMap[i] < SEA_LEVEL ? 1 : 0
+        underwater[i] = chunk.heightMap[i] + 1 < SEA_LEVEL ? 1 : 0
     }
 
     const positions: number[] = []

@@ -3,6 +3,12 @@ import { useEffect, useRef } from 'react'
 import * as THREE from 'three'
 import { surfaceHeight } from '../terrain/chunk'
 
+// Longest frame we'll simulate. R3F hands useFrame `clock.getDelta()`
+// unclamped, so returning to a backgrounded tab arrives as one huge step —
+// which would teleport the camera, and launch it in walk mode where delta is
+// multiplied in twice. Capping makes that one slow frame instead of a jump.
+const MAX_DELTA = 0.1
+
 const MOVE_SPEED = 12
 
 // Standing eye height above the block you're on top of.
@@ -22,6 +28,10 @@ const JUMP_SPEED = 8
 // Slack for "am I standing on the floor", so float error doesn't strand you
 // a hair above it (which would read as airborne and block jumping).
 const GROUND_EPSILON = 1e-3
+// Tallest rise you can walk up without jumping. One block is a step; taller
+// is a wall, and walking into a wall refuses the move rather than lifting you
+// up its face.
+const STEP_HEIGHT = 1
 
 // Scroll-wheel FOV zoom for the fly camera (orbit has its own dolly zoom).
 // Smaller fov = zoomed in. One wheel notch nudges fov by ZOOM_STEP.
@@ -79,12 +89,13 @@ export function useFlyMovement(active: boolean, walk: boolean) {
     const sideways = new THREE.Vector3()
     const up = new THREE.Vector3(0, 1, 0)
 
-    useFrame((state, delta) => {
+    useFrame((state, rawDelta) => {
         if (!active) {
             zoom.current = 0
             return
         }
 
+        const delta = THREE.MathUtils.clamp(rawDelta, 0, MAX_DELTA)
         const camera = state.camera
 
         // Apply any accumulated wheel zoom to the fly camera's FOV.
@@ -110,7 +121,10 @@ export function useFlyMovement(active: boolean, walk: boolean) {
 
         if (move.lengthSq() > 0) {
             move.normalize().multiplyScalar(MOVE_SPEED * delta)
-            camera.position.add(move)
+            const feet = camera.position.y - EYE_HEIGHT
+            if (!walk || canStepTo(camera.position.x + move.x, camera.position.z + move.z, feet)) {
+                camera.position.add(move)
+            }
         }
 
         const targetY = surfaceHeight(camera.position.x, camera.position.z) + EYE_HEIGHT
@@ -154,6 +168,14 @@ export function useFlyMovement(active: boolean, walk: boolean) {
             grounded.current = true
         }
     })
+}
+
+// Can a walker enter the column at (x, z)? Feet height, not eye height, is
+// what has to clear the step — so a jump carries you onto a ledge that walking
+// straight at it would refuse. Whole move is refused, not just the blocked
+// axis, so hitting a wall at an angle stops you rather than sliding along it.
+function canStepTo(x: number, z: number, feetY: number) {
+    return surfaceHeight(x, z) - feetY <= STEP_HEIGHT
 }
 
 // Proportional lift toward the surface: fast while far, gentle near the top,

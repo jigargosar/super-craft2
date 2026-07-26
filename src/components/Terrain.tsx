@@ -43,7 +43,7 @@ export function Terrain() {
             {meshes.map((m, i) => (
                 <mesh key={i} geometry={m.geometry} material={m.material} castShadow receiveShadow />
             ))}
-            <mesh geometry={waterGeometry} position={[0, 0.4, 0]} receiveShadow>
+            <mesh geometry={waterGeometry} receiveShadow>
                 <meshStandardMaterial color="#2d6b9e" transparent opacity={0.6} roughness={0.1} side={THREE.DoubleSide} />
             </mesh>
         </group>

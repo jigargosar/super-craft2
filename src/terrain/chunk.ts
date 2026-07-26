@@ -1,5 +1,5 @@
 import { generateChunk } from './generate'
-import { CHUNK_DEPTH, CHUNK_WIDTH, type ChunkData } from './types'
+import { CHUNK_DEPTH, CHUNK_WIDTH, SEA_LEVEL, type ChunkData } from './types'
 
 // One shared chunk for the whole app. generateChunk() is deterministic
 // (fixed seed), so Terrain (rendering) and the camera (surface-follow)
@@ -13,11 +13,15 @@ export function getChunk(): ChunkData {
 
 // World-space top face of the column under (x, z). heightMap stores the y
 // index of the topmost solid block; a block spans [y, y+1], so the surface
-// you stand on is at y + 1. Outside the chunk there's no ground -> 0.
+// you stand on is at y + 1. Water counts as solid — below sea level the
+// surface is the water's top face, not the lake bed, so surface-follow puts
+// you on the water rather than under it. Outside the chunk there's no
+// ground -> 0.
 export function surfaceHeight(x: number, z: number): number {
     const chunk = getChunk()
     const ix = Math.floor(x)
     const iz = Math.floor(z)
     if (ix < 0 || ix >= CHUNK_WIDTH || iz < 0 || iz >= CHUNK_DEPTH) return 0
-    return chunk.heightMap[ix + iz * CHUNK_WIDTH] + 1
+    const ground = chunk.heightMap[ix + iz * CHUNK_WIDTH] + 1
+    return Math.max(ground, SEA_LEVEL)
 }
