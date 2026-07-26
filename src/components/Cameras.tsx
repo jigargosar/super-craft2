@@ -33,7 +33,8 @@ interface CamerasProps {
 // conditional mounting).
 export function Cameras({ mode }: CamerasProps) {
     const flying = mode !== 'orbit'
-    useFlyMovement(flying)
+    // First-person walks; third-person keeps free flight.
+    useFlyMovement(flying, mode === 'first')
     const flyCam = useRef<THREE.PerspectiveCamera>(null)
 
     // PointerLockControls' unmount only removes its own listeners, it never

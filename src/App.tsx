@@ -72,7 +72,8 @@ export function App() {
 
             {mode !== 'orbit' && (
                 <div className="pointer-events-none absolute bottom-4 left-4 rounded bg-black/40 px-3 py-1.5 text-xs text-white">
-                    Click the scene to enable mouse-look. WASD to move, Space/Shift for up/down.
+                    Click the scene to enable mouse-look. WASD to move,{' '}
+                    {mode === 'first' ? 'Space to jump.' : 'Space/Shift for up/down.'}
                 </div>
             )}
 

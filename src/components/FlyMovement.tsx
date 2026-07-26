@@ -15,20 +15,39 @@ const RAISE_RATE = 5
 // crawl the way pure proportional easing does — keeps the finish snappy.
 const MIN_RISE = 6
 
+// Walk mode only. GRAVITY/JUMP_SPEED give a ~1.3 block hop with ~0.65s of
+// hang time, which lands close to Minecraft's feel.
+const GRAVITY = -25
+const JUMP_SPEED = 8
+// Slack for "am I standing on the floor", so float error doesn't strand you
+// a hair above it (which would read as airborne and block jumping).
+const GROUND_EPSILON = 1e-3
+
 // Scroll-wheel FOV zoom for the fly camera (orbit has its own dolly zoom).
 // Smaller fov = zoomed in. One wheel notch nudges fov by ZOOM_STEP.
 const FOV_MIN = 35
 const FOV_MAX = 100
 const ZOOM_STEP = 3
 
-// Free-fly WASD movement, shared by the first-person and third-person
-// camera modes since there's no player entity yet (that arrives in Phase 2).
-// `active` gates whether movement is applied, since this camera rig now
-// stays mounted even when a different camera mode is active (keeps its
-// position instead of resetting on every switch).
-export function useFlyMovement(active: boolean) {
+// WASD movement for the shared first/third-person camera. `active` gates
+// whether movement is applied at all, since the rig stays mounted even when
+// orbit is showing (keeps its position instead of resetting on every switch).
+// `walk` switches from free flight to grounded movement: gravity, a jump, no
+// vertical keys. Third-person still flies, so it doubles as the way back up.
+export function useFlyMovement(active: boolean, walk: boolean) {
     const keys = useRef<Record<string, boolean>>({})
     const zoom = useRef(0)
+    const velocityY = useRef(0)
+    const grounded = useRef(false)
+
+    // Entering walk mode from a flying camera can leave you in mid-air, so
+    // start airborne and let gravity bring you down from wherever you were.
+    useEffect(() => {
+        if (walk) {
+            grounded.current = false
+            velocityY.current = 0
+        }
+    }, [walk])
 
     useEffect(() => {
         const handleKeyDown = (e: KeyboardEvent) => {
@@ -84,22 +103,62 @@ export function useFlyMovement(active: boolean) {
         if (keys.current['KeyS']) move.sub(direction)
         if (keys.current['KeyD']) move.add(sideways)
         if (keys.current['KeyA']) move.sub(sideways)
-        if (keys.current['Space']) move.y += 1
-        if (keys.current['ShiftLeft']) move.y -= 1
+        // Vertical keys are flight only — in walk mode Space is the jump,
+        // handled below, and Shift does nothing.
+        if (!walk && keys.current['Space']) move.y += 1
+        if (!walk && keys.current['ShiftLeft']) move.y -= 1
 
         if (move.lengthSq() > 0) {
             move.normalize().multiplyScalar(MOVE_SPEED * delta)
             camera.position.add(move)
         }
 
-        // Surface-follow floor: never sit below the top of the column under
-        // you. Fly up freely, but if you're below the surface (walked over a
-        // taller column, or dipped down), rise smoothly to sit on top of it.
         const targetY = surfaceHeight(camera.position.x, camera.position.z) + EYE_HEIGHT
-        if (camera.position.y < targetY) {
-            const gap = targetY - camera.position.y
-            const speed = Math.max(gap * RAISE_RATE, MIN_RISE)
-            camera.position.y = Math.min(targetY, camera.position.y + speed * delta)
+
+        if (!walk) {
+            // Flying: never sit below the top of the column under you. Fly up
+            // freely, but if you're below the surface (walked over a taller
+            // column, or dipped down), rise smoothly to sit on top of it.
+            if (camera.position.y < targetY) {
+                camera.position.y = riseToward(camera.position.y, targetY, delta)
+            }
+            return
+        }
+
+        // Walking. Jump first, so the airborne branch below carries it out on
+        // this same frame.
+        if (keys.current['Space'] && grounded.current) {
+            grounded.current = false
+            velocityY.current = JUMP_SPEED
+        }
+
+        if (grounded.current) {
+            if (camera.position.y > targetY + GROUND_EPSILON) {
+                // Ground fell away underneath — walked off an edge.
+                grounded.current = false
+                velocityY.current = 0
+            } else if (camera.position.y < targetY) {
+                // Ground rose underneath — step up onto it, same smooth lift
+                // as flying mode rather than a jolt.
+                camera.position.y = riseToward(camera.position.y, targetY, delta)
+            }
+            return
+        }
+
+        velocityY.current += GRAVITY * delta
+        camera.position.y += velocityY.current * delta
+
+        if (camera.position.y <= targetY) {
+            camera.position.y = targetY
+            velocityY.current = 0
+            grounded.current = true
         }
     })
+}
+
+// Proportional lift toward the surface: fast while far, gentle near the top,
+// with MIN_RISE keeping the last stretch from crawling. Never overshoots.
+function riseToward(y: number, targetY: number, delta: number) {
+    const speed = Math.max((targetY - y) * RAISE_RATE, MIN_RISE)
+    return Math.min(targetY, y + speed * delta)
 }
