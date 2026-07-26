@@ -179,7 +179,11 @@ export function useFlyMovement(active: boolean, walk: boolean) {
         velocityY.current += GRAVITY * delta
         camera.position.y += velocityY.current * delta
 
-        if (camera.position.y <= targetY) {
+        // Only a descent lands. Without the velocity check, a jump started
+        // while still below targetY — which is most of the time on rising
+        // ground — is cancelled on its first frame, before gravity has
+        // carried you past the target.
+        if (velocityY.current <= 0 && camera.position.y <= targetY) {
             camera.position.y = targetY
             velocityY.current = 0
             grounded.current = true
