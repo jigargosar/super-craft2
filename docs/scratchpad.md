@@ -1,43 +1,5 @@
 # Scratchpad
 
-## Start here next session
-
-1. Jigar plays it. `pnpm run dev`, press `3`, click to lock the mouse, work
-   through the checklist below. Block editing first — it has never run.
-2. Report which items failed. That list is the work queue.
-3. If the checklist is clean, next feature is save/load to localStorage —
-   store the block edits only, since terrain is deterministic from the seed.
-4. Do not start on candles or the 3D light texture. Deferred deliberately;
-   the choice depends on whether fifty candles are wanted or three.
-
-A new session should read `CLAUDE.md`, then stop and ask what the checklist
-turned up. Nothing built on 2026-07-26 has been verified by a human.
-
-## Verification status (moved from CLAUDE.md, 2026-07-27)
-
-**Block editing — untested.** Written and typechecked, never played. The click
-handlers have never fired even once — pointer lock won't engage under browser
-automation, so verification stopped at "the raycast finds the right block and
-the outline draws". Treat every behaviour in CLAUDE.md's Block editing section
-as intended, not observed.
-
-**Day/night — partly verified.** Day, dusk tint and night confirmed by
-screenshot. Nobody has watched a full cycle in a focused tab, and the night
-ambient level hasn't been judged by eye in first-person.
-
-**Walk mode fixes (2026-07-26) — all untested.** Five commits, `385e4c0`
-through `663ece3` plus `dab99e2` and `a0419c1`. Each typechecks; none has been
-walked. Listed per commit in the checklist below.
-
-- Landing only happens while falling, so an uphill jump isn't cancelled on its
-  first frame.
-- Step height is measured from the column you stand on, not the lagging eye
-  height, so consecutive stairs don't stutter.
-- Drops of one block or less keep you grounded and follow the ground down,
-  instead of leaving you gliding above every slope.
-- Movement resolves one axis at a time, so an angled wall slides you along it.
-- The chunk edge is a wall; but a walker already outside it can still move.
-
 ## Manual tests to run (nothing below has been played, only typechecked)
 
 Everything here is committed as of `c3be50a`. None of it has been exercised by
@@ -78,6 +40,21 @@ automation, so the click handlers have literally never fired.
 15. Night is deliberately very dark (ambient 0.07). Decide whether that's
     right before candles exist to light it.
 
+**Regression repros** — the exact steps that produced each bug before its fix.
+Each should now do nothing. Analysis stays in the write-ups further down.
+
+16. Press `3`, hold `W` straight at the edge of the terrain. You should be
+    stopped. Before `a0419c1` you fell into empty fog beside the terrain wall,
+    couldn't walk back up, and the only escape was `2` and flying over.
+17. Walk up any slope or staircase and press `Space`. Before `dab99e2` you got
+    a small instant hop onto the step instead of a jump.
+18. Stand at a 2-block step and jump into it. You still end up on top — known
+    gap below, not fixed.
+19. Run down a mountainside and try to jump. Before `fbbe57c` you glided a
+    couple of blocks above the ground the whole way down and couldn't jump.
+20. Walk up consecutive 1-block steps. Before `385e4c0` you moved, stalled,
+    moved.
+
 **Known gaps, not bugs to file**
 
 - Two-block walls are still climbable by jumping into them, and the landing
@@ -85,18 +62,49 @@ automation, so the click handlers have literally never fired.
 - Nothing is saved. Every reload rebuilds the world from the seed and drops
   your edits.
 
+## Start here next session
+
+1. Jigar plays it. `pnpm run dev`, press `3`, click to lock the mouse, work
+   through the checklist above. Block editing first — it has never run.
+2. Report which items failed. That list is the work queue.
+3. If the checklist is clean, next feature is save/load to localStorage —
+   store the block edits only, since terrain is deterministic from the seed.
+4. Do not start on candles or the 3D light texture. Deferred deliberately;
+   the choice depends on whether fifty candles are wanted or three.
+
+A new session should read `CLAUDE.md`, then stop and ask what the checklist
+turned up. Nothing built on 2026-07-26 has been verified by a human.
+
+## Verification status (moved from CLAUDE.md, 2026-07-27)
+
+**Block editing — untested.** Written and typechecked, never played. The click
+handlers have never fired even once — pointer lock won't engage under browser
+automation, so verification stopped at "the raycast finds the right block and
+the outline draws". Treat every behaviour in CLAUDE.md's Block editing section
+as intended, not observed.
+
+**Day/night — partly verified.** Day, dusk tint and night confirmed by
+screenshot. Nobody has watched a full cycle in a focused tab, and the night
+ambient level hasn't been judged by eye in first-person.
+
+**Walk mode fixes (2026-07-26) — all untested.** Five commits, `385e4c0`
+through `663ece3` plus `dab99e2` and `a0419c1`. Each typechecks; none has been
+walked. Listed per commit in the checklist above.
+
+- Landing only happens while falling, so an uphill jump isn't cancelled on its
+  first frame.
+- Step height is measured from the column you stand on, not the lagging eye
+  height, so consecutive stairs don't stutter.
+- Drops of one block or less keep you grounded and follow the ground down,
+  instead of leaving you gliding above every slope.
+- Movement resolves one axis at a time, so an angled wall slides you along it.
+- The chunk edge is a wall; but a walker already outside it can still move.
+
 ## Walk mode: you can walk off the chunk and never walk back (2026-07-26)
 
 Found reviewing the walking commit (`ba7dfba`) plus the working-tree changes.
 
-**Repro**
-
-1. Press `3` (first-person), click the scene to lock the mouse.
-2. Hold `W` straight at the edge of the terrain — nothing stops you.
-3. You fall and land in empty fog beside the terrain wall.
-4. Hold `W` back toward the terrain — you don't move.
-5. Press `Space` — the jump is far too short to reach the top.
-6. Only escape: press `2` (third-person) and fly back over.
+**Repro** — item 16 in the checklist at the top.
 
 **Cause**
 
@@ -133,8 +141,7 @@ surface, whether you are rising or falling. Two bugs fall out of that.
 
 **Jump does nothing when walking uphill**
 
-Repro: first-person, walk up any slope or staircase and press `Space`. You get
-a small instant hop onto the step instead of a jump.
+Repro: item 17 at the top.
 
 While the step-up lift is in progress you are grounded but below `targetY`. The
 jump sets the upward velocity, one gravity step moves you a fraction of a
@@ -144,8 +151,7 @@ the lift needs ~167 ms, so on rising ground that window is nearly always open.
 
 **Two-block walls are climbable, with a teleport**
 
-Repro: first-person, stand at a 2-block step and jump into it. You end up on
-top, despite the jump only clearing ~1.28 blocks.
+Repro: item 18 at the top. The jump only clears ~1.28 blocks.
 
 At apex your feet clear `STEP_HEIGHT` relative to that column, so `canStepTo`
 lets you enter it. The landing check then sees a surface above you and snaps
@@ -160,13 +166,13 @@ the way down you are still below `targetY` and still get pulled up.
 `GROUND_EPSILON` un-grounds you with zero velocity. Free fall needs ~0.48 s to
 match the 12 u/s you already move horizontally, so on a steep slope you glide a
 couple of blocks above the ground the whole way down and cannot jump.
-Repro: run down a mountainside and try to jump.
+Repro: item 19 at the top.
 
 **Stair climbing stutters.** `FlyMovement.tsx:124`. `feet` comes from the
 current camera y, which lags `targetY` mid-lift, so the next 1-block step
 measures as taller than `STEP_HEIGHT` and the move is refused outright.
-Repro: walk up consecutive 1-block steps — you move, stall, move. Measuring
-against `targetY - EYE_HEIGHT` would avoid it.
+Repro: item 20 at the top. Measuring against `targetY - EYE_HEIGHT` would
+avoid it.
 
 ## Instructions that pull against "everything in CLAUDE.md applies every turn" (2026-07-26)
 
