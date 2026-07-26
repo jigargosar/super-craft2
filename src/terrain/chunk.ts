@@ -11,6 +11,15 @@ export function getChunk(): ChunkData {
     return cached
 }
 
+// Is (x, z) inside the chunk at all? Callers that move a body need this
+// separately from surfaceHeight, whose off-map 0 is indistinguishable from
+// real ground at y = 0 and so reads as a walkable drop.
+export function inChunk(x: number, z: number): boolean {
+    const ix = Math.floor(x)
+    const iz = Math.floor(z)
+    return ix >= 0 && ix < CHUNK_WIDTH && iz >= 0 && iz < CHUNK_DEPTH
+}
+
 // World-space top face of the column under (x, z). heightMap stores the y
 // index of the topmost solid block; a block spans [y, y+1], so the surface
 // you stand on is at y + 1. Water counts as solid — below sea level the

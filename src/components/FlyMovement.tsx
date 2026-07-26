@@ -1,7 +1,7 @@
 import { useFrame } from '@react-three/fiber'
 import { useEffect, useRef } from 'react'
 import * as THREE from 'three'
-import { surfaceHeight } from '../terrain/chunk'
+import { inChunk, surfaceHeight } from '../terrain/chunk'
 
 // Longest frame we'll simulate. R3F hands useFrame `clock.getDelta()`
 // unclamped, so returning to a backgrounded tab arrives as one huge step —
@@ -175,6 +175,10 @@ export function useFlyMovement(active: boolean, walk: boolean) {
 // straight at it would refuse. Whole move is refused, not just the blocked
 // axis, so hitting a wall at an angle stops you rather than sliding along it.
 function canStepTo(x: number, z: number, feetY: number) {
+    // Off the chunk is a wall, not a drop. surfaceHeight answers 0 out there,
+    // which the step test would read as a free descent — and once you're down
+    // there the same test refuses the climb back in, stranding you.
+    if (!inChunk(x, z)) return false
     return surfaceHeight(x, z) - feetY <= STEP_HEIGHT
 }
 
