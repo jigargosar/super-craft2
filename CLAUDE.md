@@ -5,6 +5,10 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ## Session start
 
 - At the start of every new session in this project, invoke the discuss-only skill.
+- Then read **"Start here next session"** at the top of `docs/scratchpad.md`.
+  It holds the current work queue and what's waiting on Jigar. As of
+  2026-07-26 that is: block editing and day/night are written but untested, and
+  the next step is him playing the checklist, not new code.
 
 ## Stack
 
