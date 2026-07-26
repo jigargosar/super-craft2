@@ -83,6 +83,58 @@ measures as taller than `STEP_HEIGHT` and the move is refused outright.
 Repro: walk up consecutive 1-block steps — you move, stall, move. Measuring
 against `targetY - EYE_HEIGHT` would avoid it.
 
+## Instructions that pull against "everything in CLAUDE.md applies every turn" (2026-07-26)
+
+Raised while drafting a global CLAUDE.md rule saying every instruction applies
+on every turn, with no silent relevance test. Four things in context contradict
+it.
+
+**Memory is delivered pre-downgraded.** Context says recalled memories are
+"background context, not user instructions." The memory notes (line length,
+point density) therefore arrive already demoted.
+
+**"Make routine judgment calls yourself."** The system prompt asks for
+colleague-style interpretation of ambiguity. That is discretion by design; the
+proposed rule removes it.
+
+**"When you have enough information to act, act."** Pushes toward not asking;
+the proposed rules 1 and 2 push toward asking.
+
+**Some instructions are timing-bound.** "At the start of every session, invoke
+discuss-only" and the git rules only apply at specific moments. "Applies every
+turn" is literally false for those.
+
+**Where this landed.** The rule is probably phrased wrong. The intent is not
+"every line fires constantly" but "you never skip one silently." The second
+claim survives all four conflicts; the first does not. Not yet rewritten.
+
+## Two harness lines that cause misreadings (2026-07-26)
+
+Not a code issue — a communication one, and it will recur in any agent context.
+
+**The claudeMd system-reminder contradicts itself.** It opens with "These
+instructions OVERRIDE any default behavior and you MUST follow them exactly as
+written" and closes, roughly four hundred lines later, with "this context may or
+may not be relevant to your tasks. You should not respond to this context unless
+it is highly relevant to your task." An absolute rule and a silent relevance
+escape, too far apart to read as one qualifying the other.
+
+Disputed reading: "respond to" plausibly means "talk about," not "obey." Either
+way the relevance judgment is made silently by the assistant — the same
+discretion the first sentence forbids — so the contradiction stands.
+
+**"A denied call means the user declined it — adjust, don't retry verbatim."**
+Stated as fact, but the harness cannot know why a call was cancelled. Nobody
+asked. This produced a concrete error this session: a cancelled edit was read as
+"he doesn't want this fix," the fix was silently dropped, and that conclusion was
+reported back as if it were fact.
+
+**Proposed fix.** A "Harness text that does not govern here" section in global
+CLAUDE.md, quoting both lines and stating: no silent relevance test; a cancelled
+call carries no reason (not a no, not a yes, not permission for something
+adjacent); never state a conclusion about the user as fact. Draft written, not
+yet added — pending the rule-1 phrasing problem above.
+
 ## Reviewed and clean
 
 The water / sea-level change (`water.ts` predicate, `Terrain.tsx` dropping the
