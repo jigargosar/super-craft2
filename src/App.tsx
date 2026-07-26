@@ -1,6 +1,8 @@
 import { Canvas } from '@react-three/fiber'
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
+import { BlockEditing } from './components/BlockEditing'
 import { Cameras, type CameraMode } from './components/Cameras'
+import { DayNight } from './components/DayNight'
 import { Terrain } from './components/Terrain'
 import { CHUNK_DEPTH, CHUNK_WIDTH } from './terrain/types'
 
@@ -19,6 +21,10 @@ const MODE_KEYS: Record<string, CameraMode> = {
 
 export function App() {
     const [mode, setMode] = useState<CameraMode>('orbit')
+    // Bumped on every block edit. Terrain re-meshes when it changes; nothing
+    // else cares what the number is.
+    const [edits, setEdits] = useState(0)
+    const onEdit = useCallback(() => setEdits((n) => n + 1), [])
 
     // Works around an initial-mount timing issue where the R3F canvas's
     // ResizeObserver measurement doesn't apply until a nudge after paint.
@@ -40,19 +46,9 @@ export function App() {
     return (
         <div className="relative h-screen w-screen bg-sky-200">
             <Canvas shadows="percentage">
-                <fog attach="fog" args={['#bfe3f2', 80, 260]} />
-                <ambientLight intensity={0.55} />
-                <directionalLight
-                    position={[60, 90, 40]}
-                    intensity={1.4}
-                    castShadow
-                    shadow-mapSize={[2048, 2048]}
-                    shadow-camera-left={-80}
-                    shadow-camera-right={80}
-                    shadow-camera-top={80}
-                    shadow-camera-bottom={-80}
-                />
-                <Terrain />
+                <DayNight />
+                <Terrain version={edits} />
+                <BlockEditing active={mode === 'first'} onEdit={onEdit} />
                 <Cameras mode={mode} />
             </Canvas>
 
@@ -70,10 +66,14 @@ export function App() {
                 ))}
             </div>
 
+            {mode === 'first' && (
+                <div className="pointer-events-none absolute top-1/2 left-1/2 h-1 w-1 -translate-x-1/2 -translate-y-1/2 rounded-full bg-white mix-blend-difference" />
+            )}
+
             {mode !== 'orbit' && (
                 <div className="pointer-events-none absolute bottom-4 left-4 rounded bg-black/40 px-3 py-1.5 text-xs text-white">
                     Click the scene to enable mouse-look. WASD to move,{' '}
-                    {mode === 'first' ? 'Space to jump.' : 'Space/Shift for up/down.'}
+                    {mode === 'first' ? 'Space to jump. Left-click breaks, right-click places.' : 'Space/Shift for up/down.'}
                 </div>
             )}
 
