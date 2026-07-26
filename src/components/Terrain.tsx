@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { useEffect, useMemo } from 'react'
 import * as THREE from 'three'
 import { getChunk } from '../terrain/chunk'
 import { meshChunk } from '../terrain/mesh'
@@ -14,12 +14,16 @@ function buildGeometry(group: { positions: number[]; normals: number[]; uvs: num
     return geometry
 }
 
-export function Terrain() {
+// `version` bumps whenever a block is added or removed, which re-runs the
+// mesher. Textures and materials deliberately sit in their own memo: they
+// don't depend on the blocks, and rebuilding them per edit would leak a set
+// of GPU textures every time you dig.
+export function Terrain({ version = 0 }: { version?: number }) {
+    const materials = useMemo(() => createMaterials(createBlockTextures()), [])
+
     const { meshes, waterGeometry } = useMemo(() => {
         const chunk = getChunk()
         const groups = meshChunk(chunk)
-        const textures = createBlockTextures()
-        const materials = createMaterials(textures)
 
         const meshes: { geometry: THREE.BufferGeometry; material: THREE.Material }[] = []
         for (const [key, group] of groups) {
@@ -36,7 +40,16 @@ export function Terrain() {
         waterGeometry.computeVertexNormals()
 
         return { meshes, waterGeometry }
-    }, [])
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [materials, version])
+
+    // The previous meshes' buffers are dead once a new set replaces them.
+    useEffect(() => {
+        return () => {
+            for (const m of meshes) m.geometry.dispose()
+            waterGeometry.dispose()
+        }
+    }, [meshes, waterGeometry])
 
     return (
         <group>
