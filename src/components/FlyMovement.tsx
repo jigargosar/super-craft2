@@ -128,13 +128,23 @@ export function useFlyMovement(active: boolean, walk: boolean) {
             const feet = grounded.current
                 ? surfaceHeight(camera.position.x, camera.position.z)
                 : camera.position.y - EYE_HEIGHT
-            const canEnter = canStepTo(camera.position.x + move.x, camera.position.z + move.z, feet)
             // Already outside the chunk — flew out in third-person, then
             // switched to first. The edge wall keeps you from leaving; it
             // shouldn't also freeze you in place once you're out there.
             const stranded = !inChunk(camera.position.x, camera.position.z)
-            if (!walk || canEnter || stranded) {
+            if (!walk || stranded) {
                 camera.position.add(move)
+            } else {
+                // One axis at a time, so a wall met at an angle slides you
+                // along it instead of stopping you dead. The z test runs from
+                // the already-moved x — that column is the diagonal, which is
+                // what keeps you from cutting an outside corner.
+                if (canStepTo(camera.position.x + move.x, camera.position.z, feet)) {
+                    camera.position.x += move.x
+                }
+                if (canStepTo(camera.position.x, camera.position.z + move.z, feet)) {
+                    camera.position.z += move.z
+                }
             }
         }
 
