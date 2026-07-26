@@ -1,5 +1,18 @@
 # Scratchpad
 
+## Start here next session
+
+1. Jigar plays it. `pnpm run dev`, press `3`, click to lock the mouse, work
+   through the checklist below. Block editing first — it has never run.
+2. Report which items failed. That list is the work queue.
+3. If the checklist is clean, next feature is save/load to localStorage —
+   store the block edits only, since terrain is deterministic from the seed.
+4. Do not start on candles or the 3D light texture. Deferred deliberately;
+   the choice depends on whether fifty candles are wanted or three.
+
+A new session should read `CLAUDE.md`, then stop and ask what the checklist
+turned up. Nothing built on 2026-07-26 has been verified by a human.
+
 ## Manual tests to run (nothing below has been played, only typechecked)
 
 Everything here is committed as of `c3be50a`. None of it has been exercised by
