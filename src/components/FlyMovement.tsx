@@ -158,10 +158,16 @@ export function useFlyMovement(active: boolean, walk: boolean) {
         }
 
         if (grounded.current) {
-            if (camera.position.y > targetY + GROUND_EPSILON) {
-                // Ground fell away underneath — walked off an edge.
+            const drop = camera.position.y - targetY
+            if (drop > STEP_HEIGHT + GROUND_EPSILON) {
+                // Ground fell away underneath — walked off a real edge.
                 grounded.current = false
                 velocityY.current = 0
+            } else if (drop > GROUND_EPSILON) {
+                // A step down, not a cliff. Stay planted and follow it down.
+                // Left to gravity you outrun the fall at MOVE_SPEED and glide
+                // a couple of blocks above every downhill slope.
+                camera.position.y = targetY
             } else if (camera.position.y < targetY) {
                 // Ground rose underneath — step up onto it, same smooth lift
                 // as flying mode rather than a jolt.
