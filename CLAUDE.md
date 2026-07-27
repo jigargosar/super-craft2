@@ -5,7 +5,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ## Session start
 
 - At the start of every new session in this project, invoke the discuss-only skill.
-- Then read **"Start here next session"** at the top of `docs/scratchpad.md`.
+- Then read `docs/scratchpad.md`: the manual test checklist is at the top,
+  **"Start here next session"** sits just under it.
   It holds the current work queue, what's waiting on Jigar, and the
   verification status of everything recently built.
 
