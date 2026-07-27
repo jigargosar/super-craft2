@@ -100,7 +100,13 @@ walked. Listed per commit in the checklist above.
 - Movement resolves one axis at a time, so an angled wall slides you along it.
 - The chunk edge is a wall; but a walker already outside it can still move.
 
-## App crashes on load: PLACE_SCALE is not defined (2026-07-27) — LIVE
+## App crashes on load: PLACE_SCALE is not defined (2026-07-27) — FIXED twice
+
+Fixed in `70d1c50`, then reintroduced by a rejected edit landing in the file
+anyway, and fixed again. Both times the constant was simply missing. If it
+comes back a third time, look at what's dirty in the working tree before
+looking at the code.
+
 
 `BlockEditing.tsx:104` references `PLACE_SCALE`, which is never declared. The
 canvas throws on first render and the WebGL context is lost:
@@ -122,7 +128,7 @@ clean.
 **Two ways out.** Revert the file, or define `PLACE_SCALE` and finish the ghost
 block. Either way, the separate dedupe bug below is still unfixed.
 
-## Right-click places on a stale face (2026-07-27)
+## Right-click places on a stale face (2026-07-27) — FIXED in `70d1c50`
 
 `BlockEditing.tsx:47` only compares the hit block's `x/y/z` when deciding
 whether to refresh the stored target. `BlockHit` also carries

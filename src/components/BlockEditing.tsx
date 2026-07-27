@@ -22,6 +22,9 @@ const PLACE_SCALE = 0.998
 export function BlockEditing({ active, onEdit }: { active: boolean; onEdit: () => void }) {
     const camera = useThree((state) => state.camera)
     const [target, setTarget] = useState<BlockHit | null>(null)
+    // The place preview helps while building something fiddly and gets in the
+    // way the rest of the time, so it's on a key rather than always on.
+    const [ghost, setGhost] = useState(true)
     // The frame loop reads this; state is only for rendering the outline.
     const targetRef = useRef<BlockHit | null>(null)
     const direction = useRef(new THREE.Vector3())
@@ -65,6 +68,14 @@ export function BlockEditing({ active, onEdit }: { active: boolean; onEdit: () =
             setTarget(hit)
         }
     })
+
+    useEffect(() => {
+        const onKeyDown = (e: KeyboardEvent) => {
+            if (e.code === 'KeyG') setGhost((on) => !on)
+        }
+        window.addEventListener('keydown', onKeyDown)
+        return () => window.removeEventListener('keydown', onKeyDown)
+    }, [])
 
     useEffect(() => {
         if (!active) return
@@ -111,10 +122,12 @@ export function BlockEditing({ active, onEdit }: { active: boolean; onEdit: () =
             {/* Where a right-click would put the block. Solid and translucent
                 rather than outlined, so it reads as a block-to-be and never
                 gets confused with the break target's black cage. */}
-            <mesh position={[target.placeX + 0.5, target.placeY + 0.5, target.placeZ + 0.5]}>
-                <boxGeometry args={[PLACE_SCALE, PLACE_SCALE, PLACE_SCALE]} />
-                <meshBasicMaterial color="white" transparent opacity={0.35} depthWrite={false} />
-            </mesh>
+            {ghost && (
+                <mesh position={[target.placeX + 0.5, target.placeY + 0.5, target.placeZ + 0.5]}>
+                    <boxGeometry args={[PLACE_SCALE, PLACE_SCALE, PLACE_SCALE]} />
+                    <meshBasicMaterial color="white" transparent opacity={0.12} />
+                </mesh>
+            )}
         </>
     )
 }

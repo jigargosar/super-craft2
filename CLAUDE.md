@@ -72,6 +72,17 @@ outline box, and the mouse handlers. It only acts while the pointer is locked,
 so the click that enters mouse-look doesn't also dig a hole. It knows nothing
 about re-meshing: it calls `onEdit`, `App` bumps a counter, `Terrain` re-meshes.
 
+The per-frame dedupe compares the place cell as well as the block hit. Without
+that, the same block seen from a different face counts as unchanged and
+right-click places on the face you were looking at a moment ago.
+
+Two things are drawn: a black wireframe cage on the block you'd break, and a
+faint translucent cube in the cell a right-click would fill. The ghost is kept
+deliberately as an easter egg rather than a finished idea — it reads as a block
+that exists rather than one that would, and `G` toggles it off. Known and
+unfixed: the black cage is invisible at night. The honest fix is picking the
+line colour from the sky's luminance each frame.
+
 `Terrain`'s memo is deliberately split — textures and materials on `[]`,
 geometry on `[version]` — because rebuilding textures per edit leaks a set of
 GPU textures every time you dig. Old geometry is disposed on replacement.
