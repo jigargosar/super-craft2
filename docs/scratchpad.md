@@ -100,6 +100,42 @@ walked. Listed per commit in the checklist above.
 - Movement resolves one axis at a time, so an angled wall slides you along it.
 - The chunk edge is a wall; but a walker already outside it can still move.
 
+## App crashes on load: PLACE_SCALE is not defined (2026-07-27) — LIVE
+
+`BlockEditing.tsx:104` references `PLACE_SCALE`, which is never declared. The
+canvas throws on first render and the WebGL context is lost:
+
+```
+Uncaught ReferenceError: PLACE_SCALE is not defined
+    at BlockEditing (BlockEditing.tsx:104:4)
+THREE.WebGLRenderer: Context Lost.
+```
+
+`pnpm run typecheck` fails with the same error three times, at line 100.
+Nothing is playable until this is resolved — no manual test above can run.
+
+**How it got there.** A half-written edit adding a translucent "ghost block"
+at the place cell landed in the working tree after being rejected, without the
+`PLACE_SCALE` constant it uses. Uncommitted; the last commit (`6d21785`) is
+clean.
+
+**Two ways out.** Revert the file, or define `PLACE_SCALE` and finish the ghost
+block. Either way, the separate dedupe bug below is still unfixed.
+
+## Right-click places on a stale face (2026-07-27)
+
+`BlockEditing.tsx:47` only compares the hit block's `x/y/z` when deciding
+whether to refresh the stored target. `BlockHit` also carries
+`placeX/placeY/placeZ`.
+
+Aim at a block's top, then move to look at its side: the block is unchanged, so
+the target is not refreshed, and `placeX/Y/Z` still points at the top. The
+outline stays correct — it's drawn from `x/y/z` — but right-click places on the
+wrong face.
+
+Fix: add the three place coords to that comparison. One expression, no new
+state, and the dedupe still stops per-frame re-renders.
+
 ## Walk mode: you can walk off the chunk and never walk back (2026-07-26)
 
 Found reviewing the walking commit (`ba7dfba`) plus the working-tree changes.

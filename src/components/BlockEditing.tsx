@@ -10,6 +10,11 @@ import { BlockType } from '../terrain/types'
 // instead of z-fighting with them.
 const HIGHLIGHT_SCALE = 1.002
 
+// Slightly smaller than a block so the filled ghost sits just inside its cell.
+// At exactly 1 its faces would be coplanar with the neighbouring block it's
+// stacked against, and the two would z-fight.
+const PLACE_SCALE = 0.998
+
 // Aim at a block, left-click to break it, right-click to place. Only live
 // while the pointer is locked, so clicking to enter mouse-look doesn't also
 // dig a hole. `onEdit` tells the app the chunk changed and needs re-meshing;
@@ -42,9 +47,19 @@ export function BlockEditing({ active, onEdit }: { active: boolean; onEdit: () =
         )
 
         // Only push to React when the aimed-at block actually changes —
-        // otherwise every frame re-renders the outline for nothing.
+        // otherwise every frame re-renders the outline for nothing. The place
+        // cell is part of "changed": the same block seen from a different face
+        // is a different place target, and missing that places on the old face.
         const prev = targetRef.current
-        const same = prev && hit && prev.x === hit.x && prev.y === hit.y && prev.z === hit.z
+        const same =
+            prev &&
+            hit &&
+            prev.x === hit.x &&
+            prev.y === hit.y &&
+            prev.z === hit.z &&
+            prev.placeX === hit.placeX &&
+            prev.placeY === hit.placeY &&
+            prev.placeZ === hit.placeZ
         if (!same) {
             targetRef.current = hit
             setTarget(hit)
@@ -83,13 +98,23 @@ export function BlockEditing({ active, onEdit }: { active: boolean; onEdit: () =
 
     if (!target) return null
     return (
-        // The cube itself is invisible; drei's Edges draws only the twelve
-        // real edges. A wireframe material would also draw each face's
-        // triangle diagonal, which reads as clutter on a block.
-        <mesh position={[target.x + 0.5, target.y + 0.5, target.z + 0.5]}>
-            <boxGeometry args={[HIGHLIGHT_SCALE, HIGHLIGHT_SCALE, HIGHLIGHT_SCALE]} />
-            <meshBasicMaterial visible={false} />
-            <Edges color="black" lineWidth={2} />
-        </mesh>
+        <>
+            {/* The cube itself is invisible; drei's Edges draws only the twelve
+                real edges. A wireframe material would also draw each face's
+                triangle diagonal, which reads as clutter on a block. */}
+            <mesh position={[target.x + 0.5, target.y + 0.5, target.z + 0.5]}>
+                <boxGeometry args={[HIGHLIGHT_SCALE, HIGHLIGHT_SCALE, HIGHLIGHT_SCALE]} />
+                <meshBasicMaterial visible={false} />
+                <Edges color="black" lineWidth={2} />
+            </mesh>
+
+            {/* Where a right-click would put the block. Solid and translucent
+                rather than outlined, so it reads as a block-to-be and never
+                gets confused with the break target's black cage. */}
+            <mesh position={[target.placeX + 0.5, target.placeY + 0.5, target.placeZ + 0.5]}>
+                <boxGeometry args={[PLACE_SCALE, PLACE_SCALE, PLACE_SCALE]} />
+                <meshBasicMaterial color="white" transparent opacity={0.35} depthWrite={false} />
+            </mesh>
+        </>
     )
 }
