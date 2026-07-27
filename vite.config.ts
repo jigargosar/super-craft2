@@ -3,6 +3,9 @@ import tailwindcss from '@tailwindcss/vite'
 import devtoolsJson from 'vite-plugin-devtools-json'
 
 export default defineConfig({
+    // GitHub Pages serves this as a project site at /super-craft2/, not at
+    // the domain root — asset URLs must be prefixed to match.
+    base: '/super-craft2/',
     plugins: [
         tailwindcss(),
         // https://github.com/ChromeDevTools/vite-plugin-devtools-json
